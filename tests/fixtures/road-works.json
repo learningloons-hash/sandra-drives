@@ -1,0 +1,12 @@
+{
+  "value": [
+    {
+      "EventID": "TEST-1",
+      "StartDate": "2026-12-01",
+      "EndDate": "2026-12-31",
+      "SvcDept": "LTA",
+      "RoadName": "STADIUM BOULEVARD",
+      "Other": "Marathon event works"
+    }
+  ]
+}

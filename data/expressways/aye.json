@@ -1,0 +1,253 @@
+{
+  "code": "AYE",
+  "name": "Ayer Rajah Expressway",
+  "source": "Wikipedia «List of interchanges and exits» (OneMap SLA km markers); LTA signage authoritative",
+  "verifiedThrough": "2026-12-10",
+  "crossCheck": "ParkinganSG exit guide cross-checked sample exits against Wikipedia 2026-11",
+  "partialDataset": true,
+  "gaps": [
+    "Westbound omits eastbound-only 2B, 2C, 3 and 6.",
+    "Eastbound omits westbound-only 1A, 2A, 14, 10A, 15A, 17 and 24.",
+    "Exits 18 and 22 have directional ramps; Jurong Hill (km ~18.2) has no signed exit number."
+  ],
+  "directions": {
+    "towards_tuas": {
+      "label": "towards Tuas Checkpoint (westbound)",
+      "terminus": "Tuas Checkpoint",
+      "exitOrder": [
+        "1A",
+        "2A",
+        "7A",
+        "7B",
+        "8",
+        "9",
+        "10A",
+        "11",
+        "13",
+        "14",
+        "15A",
+        "17",
+        "18",
+        "20",
+        "22",
+        "24"
+      ],
+      "travelKm": "increasing"
+    },
+    "towards_mce": {
+      "label": "towards MCE / city (eastbound)",
+      "terminus": "MCE",
+      "exitOrder": [
+        "26A",
+        "22",
+        "20",
+        "18",
+        "15B",
+        "13",
+        "11",
+        "10B",
+        "9",
+        "8",
+        "7B",
+        "7A",
+        "6",
+        "3",
+        "2C",
+        "2B"
+      ],
+      "travelKm": "decreasing"
+    }
+  },
+  "exits": {
+    "3": {
+      "destinations": "Lower Delta Road, Jalan Bukit Merah, Telok Blangah Road",
+      "km": 3,
+      "notes": "Eastbound exit and westbound entrance only",
+      "usableIn": [
+        "towards_mce"
+      ]
+    },
+    "6": {
+      "destinations": "Alexandra Road",
+      "km": 6,
+      "notes": "Eastbound exit and westbound entrance only",
+      "usableIn": [
+        "towards_mce"
+      ]
+    },
+    "8": {
+      "destinations": "South/North Buona Vista Road",
+      "km": 7.7,
+      "usableIn": [
+        "towards_tuas",
+        "towards_mce"
+      ]
+    },
+    "9": {
+      "destinations": "Clementi Road",
+      "km": 9.7,
+      "usableIn": [
+        "towards_tuas",
+        "towards_mce"
+      ]
+    },
+    "11": {
+      "destinations": "Clementi Avenue 6, PIE, West Coast Way",
+      "km": 11.4,
+      "usableIn": [
+        "towards_tuas",
+        "towards_mce"
+      ]
+    },
+    "13": {
+      "destinations": "Jurong Town Hall Road",
+      "km": 13.4,
+      "usableIn": [
+        "towards_tuas",
+        "towards_mce"
+      ]
+    },
+    "14": {
+      "destinations": "Jalan Ahmad Ibrahim, Penjuru Road",
+      "km": 14.4,
+      "notes": "Westbound exit and entrance only",
+      "usableIn": [
+        "towards_tuas"
+      ]
+    },
+    "17": {
+      "destinations": "Jalan Boon Lay, Jurong Pier Road, Jurong Island",
+      "km": 16.8,
+      "notes": "Westbound exit",
+      "usableIn": [
+        "towards_tuas"
+      ]
+    },
+    "18": {
+      "destinations": "Pioneer Road North/South, Benoi Sector",
+      "km": 18.6,
+      "notes": "Directional splits per Wikipedia",
+      "usableIn": [
+        "towards_tuas",
+        "towards_mce"
+      ]
+    },
+    "20": {
+      "destinations": "Benoi Road, Gul Way",
+      "km": 20.4,
+      "usableIn": [
+        "towards_tuas",
+        "towards_mce"
+      ]
+    },
+    "22": {
+      "destinations": "PIE (towards Changi), Tuas Road/Tuas Port, Jalan Ahmad Ibrahim",
+      "km": 22.2,
+      "notes": "Directional splits per Wikipedia",
+      "usableIn": [
+        "towards_tuas",
+        "towards_mce"
+      ]
+    },
+    "24": {
+      "destinations": "Tuas Avenue 8, Tuas West Road",
+      "km": 24,
+      "notes": "Westbound exit",
+      "usableIn": [
+        "towards_tuas"
+      ]
+    },
+    "1A": {
+      "destinations": "Keppel Road",
+      "km": 0,
+      "notes": "Westbound exit and eastbound entrance only",
+      "usableIn": [
+        "towards_tuas"
+      ]
+    },
+    "2A": {
+      "destinations": "West Coast Highway, Telok Blangah Road",
+      "km": 1.7,
+      "notes": "Westbound exit and entrance only",
+      "usableIn": [
+        "towards_tuas"
+      ]
+    },
+    "2B": {
+      "destinations": "Keppel Road",
+      "km": 2.3,
+      "notes": "Eastbound exit only",
+      "usableIn": [
+        "towards_mce"
+      ]
+    },
+    "2C": {
+      "destinations": "CTE (towards SLE)",
+      "km": 2.9,
+      "notes": "Eastbound exit and westbound entrance only",
+      "usableIn": [
+        "towards_mce"
+      ]
+    },
+    "7A": {
+      "destinations": "Normanton Park, Science Park Drive, Portsdown Avenue, one-north, Queensway",
+      "km": 6.5,
+      "usableIn": [
+        "towards_tuas",
+        "towards_mce"
+      ],
+      "tie": 1
+    },
+    "7B": {
+      "destinations": "Normanton Park, Science Park Drive, Portsdown Avenue, one-north, Queensway",
+      "km": 7.1,
+      "usableIn": [
+        "towards_tuas",
+        "towards_mce"
+      ],
+      "tie": 2
+    },
+    "10A": {
+      "destinations": "Clementi Avenue 2 (southbound), West Coast Road",
+      "km": 10.3,
+      "notes": "Westbound exit and entrance only",
+      "usableIn": [
+        "towards_tuas"
+      ]
+    },
+    "10B": {
+      "destinations": "Clementi Avenue 2 (northbound)",
+      "km": 10.7,
+      "notes": "Eastbound exit and entrance only",
+      "usableIn": [
+        "towards_mce"
+      ]
+    },
+    "15A": {
+      "destinations": "Jalan Terusan, Corporation Road, Jurong Port Road",
+      "km": 15.6,
+      "notes": "Westbound exit and entrance only",
+      "usableIn": [
+        "towards_tuas"
+      ],
+      "tie": 1
+    },
+    "15B": {
+      "destinations": "Yuan Ching Road",
+      "km": 16.1,
+      "notes": "Eastbound exit and entrance only",
+      "usableIn": [
+        "towards_mce"
+      ],
+      "tie": 2
+    },
+    "26A": {
+      "destinations": "Tuas West Road",
+      "km": 25.7,
+      "notes": "Eastbound exit",
+      "usableIn": [
+        "towards_mce"
+      ]
+    }
+  }
+}

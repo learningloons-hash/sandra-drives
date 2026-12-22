@@ -1,0 +1,212 @@
+{
+  "code": "CTE",
+  "name": "Central Expressway",
+  "source": "Wikipedia «List of interchanges and exits» (OneMap SLA km markers); exit 16 & SLE handover per same table (2026-12-12); OSM Overpass deferred in build env",
+  "verifiedThrough": "2026-12-12",
+  "crossCheck": "ParkinganSG exit guide cross-checked sample exits against Wikipedia 2026-11",
+  "partialDataset": true,
+  "gaps": [
+    "Northbound omits southbound-only exits 1A, 4, 5, 6, 8A, 7C and 14",
+    "Southbound omits northbound-only exits 7A, 7B, 12A, 12B, 15 and 16",
+    "Confirm on road signs",
+    "Northbound continues into SLE at Yio Chu Kang; numbering switches to SLE (not CTE exit 1).",
+    "Southern end uses 1A/1B only (no exit 1)."
+  ],
+  "directions": {
+    "towards_sle": {
+      "label": "towards SLE / Yio Chu Kang (northbound)",
+      "terminus": "SLE",
+      "exitOrder": [
+        "1B",
+        "2",
+        "7A",
+        "7B",
+        "8B",
+        "10",
+        "11",
+        "12A",
+        "12B",
+        "15",
+        "16"
+      ],
+      "travelKm": "increasing"
+    },
+    "towards_aye": {
+      "label": "towards AYE / city (southbound)",
+      "terminus": "AYE",
+      "exitOrder": [
+        "14",
+        "11",
+        "10",
+        "8B",
+        "8A",
+        "7D",
+        "7C",
+        "6",
+        "5",
+        "4",
+        "2",
+        "1B",
+        "1A"
+      ],
+      "travelKm": "decreasing"
+    }
+  },
+  "exits": {
+    "2": {
+      "destinations": "Clemenceau Avenue; Merchant Road; Havelock Road",
+      "km": 2.1,
+      "notes": "Multiple Exit 2 access points; directional limits per LTA signage",
+      "usableIn": [
+        "towards_sle",
+        "towards_aye"
+      ]
+    },
+    "4": {
+      "destinations": "Orchard Road",
+      "km": 4,
+      "notes": "Southbound exit and northbound entrance only",
+      "usableIn": [
+        "towards_aye"
+      ]
+    },
+    "5": {
+      "destinations": "Cairnhill Circle",
+      "km": 4.7,
+      "notes": "Southbound exit and northbound entrance only",
+      "usableIn": [
+        "towards_aye"
+      ]
+    },
+    "6": {
+      "destinations": "Bukit Timah Road",
+      "km": 5.5,
+      "notes": "Southbound exit and northbound entrance only",
+      "usableIn": [
+        "towards_aye"
+      ]
+    },
+    "10": {
+      "destinations": "Braddell Road",
+      "km": 9,
+      "notes": "Access directional per Wikipedia; signed 10",
+      "usableIn": [
+        "towards_sle",
+        "towards_aye"
+      ]
+    },
+    "11": {
+      "destinations": "Ang Mo Kio Avenue 1",
+      "km": 11.3,
+      "usableIn": [
+        "towards_sle",
+        "towards_aye"
+      ]
+    },
+    "14": {
+      "destinations": "Ang Mo Kio Avenue 5, Ang Mo Kio Avenue 3",
+      "km": 14.1,
+      "notes": "Southbound exit only",
+      "usableIn": [
+        "towards_aye"
+      ]
+    },
+    "15": {
+      "destinations": "Yio Chu Kang Road",
+      "km": 15.1,
+      "notes": "Northbound exit and southbound entrance only",
+      "usableIn": [
+        "towards_sle"
+      ]
+    },
+    "16": {
+      "destinations": "Seletar West Link (towards Yishun Avenue 1)",
+      "km": 15.3,
+      "notes": "Northbound exit and southbound entrance only",
+      "usableIn": [
+        "towards_sle"
+      ]
+    },
+    "1A": {
+      "destinations": "Jalan Bukit Merah",
+      "km": 0.7,
+      "notes": "Southbound exit and northbound entrance only",
+      "usableIn": [
+        "towards_aye"
+      ]
+    },
+    "1B": {
+      "destinations": "Outram Road, Tiong Bahru Road",
+      "km": 1.4,
+      "usableIn": [
+        "towards_sle",
+        "towards_aye"
+      ]
+    },
+    "7A": {
+      "destinations": "Moulmein Road",
+      "km": 6.3,
+      "notes": "Northbound exit and southbound entrance only",
+      "usableIn": [
+        "towards_sle"
+      ]
+    },
+    "7C": {
+      "destinations": "Balestier Road (northbound), Moulmein Road",
+      "km": 6.8,
+      "notes": "Southbound exit and northbound entrance only",
+      "usableIn": [
+        "towards_aye"
+      ]
+    },
+    "7D": {
+      "destinations": "Balestier Road (southbound)",
+      "km": 7.2,
+      "notes": "Southbound exit only",
+      "usableIn": [
+        "towards_aye"
+      ]
+    },
+    "7B": {
+      "destinations": "Jalan Bahagia",
+      "km": 7.5,
+      "notes": "Northbound exit only",
+      "usableIn": [
+        "towards_sle"
+      ]
+    },
+    "8A": {
+      "destinations": "PIE (towards Tuas), Kim Keat Link, Lorong 6 Toa Payoh",
+      "km": 8.2,
+      "notes": "Southbound exit and northbound entrance only",
+      "usableIn": [
+        "towards_aye"
+      ]
+    },
+    "8B": {
+      "destinations": "PIE (towards Changi), Upper Serangoon Road",
+      "km": 8.3,
+      "notes": "Access directional per Wikipedia; signed 8B",
+      "usableIn": [
+        "towards_sle",
+        "towards_aye"
+      ]
+    },
+    "12A": {
+      "destinations": "Ang Mo Kio Avenue 3",
+      "km": 12.6,
+      "notes": "Northbound exit only",
+      "usableIn": [
+        "towards_sle"
+      ]
+    },
+    "12B": {
+      "destinations": "Ang Mo Kio Avenue 5",
+      "km": 12.8,
+      "notes": "Northbound exit only",
+      "usableIn": [
+        "towards_sle"
+      ]
+    }
+  }
+}

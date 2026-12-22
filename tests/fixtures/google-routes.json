@@ -1,0 +1,46 @@
+{
+  "routes": [
+    {
+      "duration": "840s",
+      "distanceMeters": 6200,
+      "legs": [
+        {
+          "steps": [
+            {
+              "distanceMeters": 350,
+              "navigationInstruction": {
+                "instructions": "Head northwest on Kim Seng Rd"
+              }
+            },
+            {
+              "distanceMeters": 1200,
+              "navigationInstruction": {
+                "maneuver": "RAMP_LEFT",
+                "instructions": "Merge onto PIE (Pan Island Expy) toward Tuas"
+              }
+            },
+            {
+              "distanceMeters": 3800,
+              "navigationInstruction": {
+                "maneuver": "RAMP_RIGHT",
+                "instructions": "Take exit 17D toward Thomson Rd"
+              }
+            },
+            {
+              "distanceMeters": 600,
+              "navigationInstruction": {
+                "instructions": "Continue on Thomson Rd"
+              }
+            },
+            {
+              "distanceMeters": 250,
+              "navigationInstruction": {
+                "instructions": "Turn left onto Orchard Rd"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

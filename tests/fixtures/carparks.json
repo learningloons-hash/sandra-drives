@@ -1,0 +1,22 @@
+{
+  "value": [
+    {
+      "CarParkID": "F",
+      "Area": "Marina",
+      "Development": "Singapore Indoor Stadium",
+      "Location": "1.30210 103.87540",
+      "AvailableLots": 40,
+      "LotType": "C",
+      "Agency": "LTA"
+    },
+    {
+      "CarParkID": "Z99",
+      "Area": "Orchard",
+      "Development": "Far Orchard Carpark",
+      "Location": "1.30400 103.83000",
+      "AvailableLots": 200,
+      "LotType": "C",
+      "Agency": "LTA"
+    }
+  ]
+}

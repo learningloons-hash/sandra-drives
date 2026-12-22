@@ -1,0 +1,134 @@
+{
+  "code": "SLE",
+  "name": "Seletar Expressway",
+  "source": "Wikipedia interchange table (OneMap SLA, Google Maps km per Wikipedia)",
+  "verifiedThrough": "2026-12-12",
+  "crossCheck": "NLB Infopedia SLE",
+  "directions": {
+    "towards_bke": {
+      "label": "towards BKE / Woodlands (northbound)",
+      "terminus": "BKE",
+      "exitOrder": [
+        "1",
+        "1B",
+        "1C",
+        "3",
+        "5",
+        "8A",
+        "9",
+        "10",
+        "11"
+      ],
+      "travelKm": "increasing"
+    },
+    "towards_cte": {
+      "label": "towards CTE / city (southbound)",
+      "terminus": "CTE",
+      "exitOrder": [
+        "11",
+        "10",
+        "9",
+        "8B",
+        "5",
+        "3",
+        "1C",
+        "1B",
+        "1A"
+      ],
+      "travelKm": "decreasing"
+    }
+  },
+  "exits": {
+    "1": {
+      "destinations": "TPE (towards PIE)",
+      "km": 0.4,
+      "notes": "Northbound exit and southbound entrance only",
+      "usableIn": [
+        "towards_bke"
+      ]
+    },
+    "3": {
+      "destinations": "Lentor Avenue",
+      "km": 3.3,
+      "notes": "Directional access per Wikipedia",
+      "usableIn": [
+        "towards_bke",
+        "towards_cte"
+      ]
+    },
+    "5": {
+      "destinations": "Upper Thomson Road",
+      "km": 5.1,
+      "usableIn": [
+        "towards_bke",
+        "towards_cte"
+      ]
+    },
+    "9": {
+      "destinations": "Woodlands Avenue 12",
+      "km": 9.3,
+      "usableIn": [
+        "towards_bke",
+        "towards_cte"
+      ]
+    },
+    "10": {
+      "destinations": "Woodlands Avenue 2",
+      "km": 10.4,
+      "usableIn": [
+        "towards_bke",
+        "towards_cte"
+      ]
+    },
+    "11": {
+      "destinations": "BKE (towards PIE), Turf Club Avenue",
+      "km": 11.9,
+      "usableIn": [
+        "towards_bke",
+        "towards_cte"
+      ]
+    },
+    "1A": {
+      "destinations": "Yio Chu Kang Road",
+      "km": 1,
+      "notes": "Southbound exit and northbound entrance only",
+      "usableIn": [
+        "towards_cte"
+      ]
+    },
+    "1B": {
+      "destinations": "TPE (towards PIE)",
+      "km": 1.3,
+      "usableIn": [
+        "towards_bke",
+        "towards_cte"
+      ],
+      "tie": 1
+    },
+    "1C": {
+      "destinations": "Seletar West Link, Seletar Aerospace Drive",
+      "km": 1.3,
+      "usableIn": [
+        "towards_bke",
+        "towards_cte"
+      ],
+      "tie": 2
+    },
+    "8B": {
+      "destinations": "Mandai Avenue (eastbound)",
+      "km": 7.9,
+      "notes": "Southbound exit and entrance only",
+      "usableIn": [
+        "towards_cte"
+      ]
+    },
+    "8A": {
+      "destinations": "Mandai Road",
+      "km": 8.4,
+      "notes": "Northbound exit and entrance only",
+      "usableIn": [
+        "towards_bke"
+      ]
+    }
+  }
+}

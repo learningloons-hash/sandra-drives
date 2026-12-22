@@ -1,0 +1,92 @@
+{
+  "code": "KJE",
+  "name": "Kranji Expressway",
+  "source": "Wikipedia interchange table (OneMap SLA)",
+  "verifiedThrough": "2026-12-10",
+  "crossCheck": "NAS opening ceremony record (1995)",
+  "directions": {
+    "towards_pie": {
+      "label": "towards PIE / Jurong (southwest)",
+      "terminus": "PIE",
+      "exitOrder": [
+        "1A",
+        "1",
+        "3",
+        "5",
+        "7"
+      ],
+      "travelKm": "increasing"
+    },
+    "towards_bke": {
+      "label": "towards BKE (northeast)",
+      "terminus": "BKE",
+      "exitOrder": [
+        "7",
+        "5",
+        "4",
+        "2",
+        "1",
+        "1A"
+      ],
+      "travelKm": "decreasing"
+    }
+  },
+  "exits": {
+    "1": {
+      "destinations": "Woodlands Road, Upper Bukit Timah Road, BKE (towards SLE), Mandai Road (northbound)",
+      "km": 1.9,
+      "usableIn": [
+        "towards_pie",
+        "towards_bke"
+      ]
+    },
+    "2": {
+      "destinations": "Woodlands Road, Upper Bukit Timah Road",
+      "km": 2.4,
+      "notes": "Northbound entrance and exit only",
+      "usableIn": [
+        "towards_bke"
+      ]
+    },
+    "3": {
+      "destinations": "Choa Chu Kang Drive, Choa Chu Kang Way",
+      "km": 2.9,
+      "notes": "Westbound exit and northbound entrance only",
+      "usableIn": [
+        "towards_pie"
+      ]
+    },
+    "4": {
+      "destinations": "Choa Chu Kang Drive, Choa Chu Kang Way",
+      "km": 4.2,
+      "notes": "Northbound exit and westbound entrance only",
+      "usableIn": [
+        "towards_bke"
+      ]
+    },
+    "5": {
+      "destinations": "Brickland Road, Sungei Tengah Road, Old Choa Chu Kang Road",
+      "km": 4.7,
+      "usableIn": [
+        "towards_pie",
+        "towards_bke"
+      ]
+    },
+    "7": {
+      "destinations": "PIE (towards Changi), Corporation Road",
+      "km": 7.9,
+      "usableIn": [
+        "towards_pie",
+        "towards_bke"
+      ]
+    },
+    "1A": {
+      "destinations": "Senja Road, Woodlands Road / Bukit Panjang Ring Road",
+      "km": 0.5,
+      "usableIn": [
+        "towards_pie",
+        "towards_bke"
+      ]
+    }
+  }
+}

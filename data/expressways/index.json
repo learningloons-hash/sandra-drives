@@ -1,0 +1,20 @@
+{
+  "expressways": [
+    "KPE",
+    "MCE",
+    "CTE",
+    "PIE",
+    "ECP",
+    "AYE",
+    "SLE",
+    "TPE",
+    "BKE",
+    "KJE"
+  ],
+  "complete": ["KPE", "MCE", "BKE", "KJE", "SLE", "TPE"],
+  "partialOrDirectionalCaveats": ["CTE", "ECP", "AYE", "PIE"],
+  "notIncluded": {
+    "NSC": "North–South Corridor: mixed corridor/tunnel; exit signing not fully transcribed to LTA interchange-table standard in this release"
+  },
+  "notes": "Each JSON records source and gaps. LTA/OneMap roadside signs override this data."
+}

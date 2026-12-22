@@ -1,0 +1,178 @@
+{
+  "code": "ECP",
+  "name": "East Coast Parkway",
+  "source": "Wikipedia «List of interchanges and exits» (OneMap SLA km markers); LTA signage authoritative",
+  "verifiedThrough": "2026-12-10",
+  "crossCheck": "ParkinganSG exit guide cross-checked sample exits against Wikipedia 2026-11",
+  "partialDataset": true,
+  "gaps": [
+    "Westbound omits eastbound-only exits 6, 2B, 8A and 8B",
+    "Eastbound omits westbound-only exits 13, 14, 14A and 14B",
+    "Unsigned park service roads omitted",
+    "Confirm on road signs"
+  ],
+  "directions": {
+    "towards_city": {
+      "label": "towards Marina / Sheares Avenue (westbound)",
+      "terminus": "Sheares Avenue",
+      "exitOrder": [
+        "1",
+        "2A",
+        "7A",
+        "7B",
+        "10A",
+        "11",
+        "13",
+        "14B",
+        "14A",
+        "14",
+        "15"
+      ],
+      "travelKm": "increasing"
+    },
+    "towards_changi": {
+      "label": "towards Changi Airport (eastbound)",
+      "terminus": "Changi Airport",
+      "exitOrder": [
+        "15",
+        "11",
+        "10A",
+        "8B",
+        "8A",
+        "7B",
+        "7A",
+        "6",
+        "2B",
+        "2A",
+        "1"
+      ],
+      "travelKm": "decreasing"
+    }
+  },
+  "exits": {
+    "1": {
+      "destinations": "PIE (towards Tuas)",
+      "km": 1,
+      "notes": "Access to TPE via PIE exit 2",
+      "usableIn": [
+        "towards_city",
+        "towards_changi"
+      ]
+    },
+    "6": {
+      "destinations": "Bayshore Road",
+      "km": 6.5,
+      "notes": "Eastbound exit and entrance only",
+      "usableIn": [
+        "towards_changi"
+      ]
+    },
+    "11": {
+      "destinations": "Marine Parade, Still Road South; Tanjong Katong Road (eastbound, km ~11.5)",
+      "km": 10.1,
+      "notes": "Same exit number 11 per Wikipedia; Tanjong Katong has no westbound exit",
+      "usableIn": [
+        "towards_city",
+        "towards_changi"
+      ]
+    },
+    "13": {
+      "destinations": "Fort Road",
+      "km": 12.6,
+      "notes": "Signed 14A eastbound / 13 westbound",
+      "usableIn": [
+        "towards_city"
+      ]
+    },
+    "14": {
+      "destinations": "KPE (towards TPE)",
+      "km": 14.3,
+      "notes": "Westbound exit and eastbound entrance only",
+      "usableIn": [
+        "towards_city"
+      ]
+    },
+    "15": {
+      "destinations": "Rochor Road",
+      "km": 15.6,
+      "usableIn": [
+        "towards_city",
+        "towards_changi"
+      ]
+    },
+    "2A": {
+      "destinations": "Tanah Merah Coast Road, Changi Coast Road, Changi Village",
+      "km": 2.4,
+      "usableIn": [
+        "towards_city",
+        "towards_changi"
+      ]
+    },
+    "2B": {
+      "destinations": "Xilin Avenue, Tampines",
+      "km": 2.8,
+      "notes": "Eastbound exit and westbound entrance only",
+      "usableIn": [
+        "towards_changi"
+      ]
+    },
+    "7A": {
+      "destinations": "East Coast Park Service Road",
+      "km": 7,
+      "notes": "Both bounds exit only",
+      "usableIn": [
+        "towards_city",
+        "towards_changi"
+      ]
+    },
+    "7B": {
+      "destinations": "Bedok South Avenue 1, Bedok",
+      "km": 7.3,
+      "usableIn": [
+        "towards_city",
+        "towards_changi"
+      ]
+    },
+    "8A": {
+      "destinations": "Siglap Road, Siglap Link",
+      "km": 8,
+      "notes": "Eastbound exit and entrance only",
+      "usableIn": [
+        "towards_changi"
+      ]
+    },
+    "8B": {
+      "destinations": "Marine Vista",
+      "km": 8.8,
+      "notes": "Eastbound exit and entrance only",
+      "usableIn": [
+        "towards_changi"
+      ]
+    },
+    "10A": {
+      "destinations": "East Coast Park Service Road",
+      "km": 10,
+      "notes": "Both bounds exit; westbound entrance only",
+      "usableIn": [
+        "towards_city",
+        "towards_changi"
+      ]
+    },
+    "14B": {
+      "destinations": "MCE (towards AYE)",
+      "km": 13.6,
+      "notes": "Westbound exit and eastbound entrance only",
+      "usableIn": [
+        "towards_city"
+      ]
+    },
+    "14A": {
+      "destinations": "Fort Road",
+      "km": 14.2,
+      "notes": "Westbound exit and eastbound entrance only; paired signing with Exit 13",
+      "usableIn": [
+        "towards_city"
+      ]
+    }
+  }
+}

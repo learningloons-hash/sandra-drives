@@ -1,0 +1,189 @@
+{
+  "code": "TPE",
+  "name": "Tampines Expressway",
+  "source": "Wikipedia «List of interchanges and exits» (OneMap SLA km markers); TPE↔KPE interchanges exits 6/7A curated 2026-12-12 (Wikipedia; OSM motorway_junction Overpass deferred — public API banned in build env)",
+  "verifiedThrough": "2026-12-10",
+  "crossCheck": "ParkinganSG exit guide cross-checked sample exits against Wikipedia 2026-11",
+  "directions": {
+    "towards_sle": {
+      "label": "towards SLE / Seletar (westbound)",
+      "terminus": "SLE",
+      "exitOrder": [
+        "2",
+        "3A",
+        "3B",
+        "4",
+        "5",
+        "6",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14"
+      ],
+      "travelKm": "increasing"
+    },
+    "towards_changi": {
+      "label": "towards PIE / Changi (eastbound)",
+      "terminus": "PIE",
+      "exitOrder": [
+        "12",
+        "11",
+        "10",
+        "9",
+        "7",
+        "7A",
+        "5",
+        "4",
+        "3C",
+        "2A",
+        "2",
+        "1",
+        "1A"
+      ],
+      "travelKm": "decreasing"
+    }
+  },
+  "exits": {
+    "1": {
+      "destinations": "PIE, Upper Changi Road North/East, Bedok Town",
+      "km": 1.1,
+      "notes": "Eastbound exit and westbound entrance only",
+      "usableIn": [
+        "towards_changi"
+      ]
+    },
+    "2": {
+      "destinations": "Loyang Avenue, Pasir Ris, Changi Village, Tampines Ave 7",
+      "km": 1.3,
+      "usableIn": [
+        "towards_sle",
+        "towards_changi"
+      ]
+    },
+    "4": {
+      "destinations": "Tampines Link (westbound) / Elias Road (eastbound)",
+      "km": 4.2,
+      "usableIn": [
+        "towards_sle",
+        "towards_changi"
+      ]
+    },
+    "5": {
+      "destinations": "Pasir Ris Drive 12, Tampines Avenue 10",
+      "km": 4.9,
+      "usableIn": [
+        "towards_sle",
+        "towards_changi"
+      ]
+    },
+    "6": {
+      "destinations": "KPE (towards ECP), Halus Link, Lorong Halus, Punggol Central",
+      "km": 6.7,
+      "usableIn": [
+        "towards_sle"
+      ]
+    },
+    "7": {
+      "destinations": "Halus Link, Lorong Halus, Punggol Central",
+      "km": 7.9,
+      "usableIn": [
+        "towards_changi"
+      ]
+    },
+    "9": {
+      "destinations": "Punggol Road",
+      "km": 9.1,
+      "usableIn": [
+        "towards_sle",
+        "towards_changi"
+      ]
+    },
+    "10": {
+      "destinations": "Sengkang East Road, Punggol Way",
+      "km": 9.5,
+      "usableIn": [
+        "towards_sle",
+        "towards_changi"
+      ]
+    },
+    "11": {
+      "destinations": "Seletar Link, Sengkang West Drive",
+      "km": 11.6,
+      "notes": "No eastbound entrance from Sengkang West Drive only",
+      "usableIn": [
+        "towards_sle",
+        "towards_changi"
+      ]
+    },
+    "12": {
+      "destinations": "Jalan Kayu, Seletar Aerospace Way, Sengkang West Road",
+      "km": 12.6,
+      "usableIn": [
+        "towards_sle",
+        "towards_changi"
+      ]
+    },
+    "13": {
+      "destinations": "CTE (towards City), Yio Chu Kang Road",
+      "km": 13.2,
+      "notes": "Westbound exit and eastbound entrance only",
+      "usableIn": [
+        "towards_sle"
+      ]
+    },
+    "14": {
+      "destinations": "Seletar West Link, Yishun Avenue 1",
+      "km": 14.7,
+      "notes": "Westbound exit and eastbound entrance only",
+      "usableIn": [
+        "towards_sle"
+      ]
+    },
+    "1A": {
+      "destinations": "Changi North Crescent, Changi North Industrial Park",
+      "km": 0.2,
+      "notes": "Eastbound exit only",
+      "usableIn": [
+        "towards_changi"
+      ]
+    },
+    "2A": {
+      "destinations": "PIE (towards Tuas), Upper Changi Road East, Bedok Town",
+      "km": 1.9,
+      "notes": "Eastbound exit only (opened 2023)",
+      "usableIn": [
+        "towards_changi"
+      ]
+    },
+    "3A": {
+      "destinations": "Tampines Avenue 12",
+      "km": 3.3,
+      "usableIn": [
+        "towards_sle"
+      ]
+    },
+    "3B": {
+      "destinations": "Pasir Ris Drive 1, Pasir Ris Drive 8",
+      "km": 3.5,
+      "usableIn": [
+        "towards_sle"
+      ]
+    },
+    "3C": {
+      "destinations": "Pasir Ris Drive 1/8, Tampines Avenue 12",
+      "km": 3.9,
+      "usableIn": [
+        "towards_changi"
+      ]
+    },
+    "7A": {
+      "destinations": "KPE, Tampines Road",
+      "km": 7.5,
+      "usableIn": [
+        "towards_changi"
+      ]
+    }
+  }
+}

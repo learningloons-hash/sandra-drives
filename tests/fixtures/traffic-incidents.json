@@ -1,0 +1,16 @@
+{
+  "value": [
+    {
+      "Type": "Roadwork",
+      "Latitude": 1.3025,
+      "Longitude": 103.8748,
+      "Message": "(10/12)08:00 Road closure on Stadium Boulevard near Singapore Indoor Stadium."
+    },
+    {
+      "Type": "Accident",
+      "Latitude": 1.31,
+      "Longitude": 103.88,
+      "Message": "(10/12)07:50 Accident on KPE (towards TPE) after Exit 3."
+    }
+  ]
+}

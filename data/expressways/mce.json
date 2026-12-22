@@ -1,0 +1,65 @@
+{
+  "code": "MCE",
+  "name": "Marina Coastal Expressway",
+  "source": "Wikipedia «List of interchanges and exits» (refs: OneMap SLA, LTA); LTA signage authoritative",
+  "verifiedThrough": "2026-12-10",
+  "crossCheck": "MCE alignment map (LTA One.Motoring); LTA traffic advisory eastbound exits 2 and 5, westbound exits 1 and 3",
+  "gaps": [
+    "Exit 2 and 5 are eastbound only; exit 1 and 3 are westbound only",
+    "Westbound has no exit 5 per LTA advisory"
+  ],
+  "directions": {
+    "towards_aye": {
+      "label": "towards AYE / Tuas (westbound)",
+      "terminus": "AYE",
+      "exitOrder": [
+        "3",
+        "1"
+      ],
+      "travelKm": "decreasing"
+    },
+    "towards_kpe": {
+      "label": "towards KPE / ECP (eastbound)",
+      "terminus": "KPE",
+      "exitOrder": [
+        "2",
+        "5"
+      ],
+      "travelKm": "increasing"
+    }
+  },
+  "exits": {
+    "1": {
+      "destinations": "Straits Boulevard, Shenton Way, Maxwell Road",
+      "km": 0.5,
+      "notes": "Westbound exit and eastbound entrance only",
+      "usableIn": [
+        "towards_aye"
+      ]
+    },
+    "2": {
+      "destinations": "Central Boulevard, Marina Coastal Drive, Marina Gardens Drive, Rochor Road",
+      "km": 1,
+      "notes": "Signed as Exit 2 eastbound and Exit 3 westbound",
+      "usableIn": [
+        "towards_kpe"
+      ]
+    },
+    "3": {
+      "destinations": "Marina Coastal Drive, Central Boulevard",
+      "km": 2.5,
+      "notes": "Westbound signing (see also Exit 2 eastbound)",
+      "usableIn": [
+        "towards_aye"
+      ]
+    },
+    "5": {
+      "destinations": "Fort Road, ECP (towards Changi)",
+      "km": 4.4,
+      "notes": "Eastern end; continues as KPE tunnel",
+      "usableIn": [
+        "towards_kpe"
+      ]
+    }
+  }
+}

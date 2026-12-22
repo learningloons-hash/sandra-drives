@@ -1,0 +1,156 @@
+{
+  "code": "KPE",
+  "name": "Kallang–Paya Lebar Expressway",
+  "source": "Wikipedia interchange table (OneMap SLA km markers); KPE 9C↔TPE interchange rows curated 2026-12-12 (Wikipedia; OSM Overpass deferred in build env)",
+  "crossCheck": "NLB Infopedia KPE; ParkinganSG exit table Nov 2026",
+  "verifiedThrough": "2026-12-10",
+  "gaps": [
+    "Exit 4 is not signed (numbering jumps 3 to 5).",
+    "Southbound exit 6 uses Airport Rd; northbound uses Bartley Rd East.",
+    "Exit 5 northbound-only; southbound entrance from Airport Rd westbound only.",
+    "Exit 9B northbound-only per SgWiki interchange tables.",
+    "Distances are chainage deltas only, not live GPS."
+  ],
+  "directions": {
+    "towards_tpe": {
+      "label": "towards TPE / Hougang (northbound)",
+      "terminus": "TPE",
+      "exitOrder": [
+        "1A",
+        "2A",
+        "2B",
+        "3",
+        "5",
+        "6",
+        "9A",
+        "9B",
+        "10",
+        "9C"
+      ],
+      "travelKm": "increasing"
+    },
+    "towards_mce": {
+      "label": "towards MCE / city (southbound)",
+      "terminus": "MCE",
+      "exitOrder": [
+        "9C",
+        "10",
+        "9A",
+        "6S",
+        "3",
+        "2C",
+        "2A",
+        "1",
+        "1A"
+      ],
+      "travelKm": "decreasing"
+    }
+  },
+  "exits": {
+    "1": {
+      "destinations": "Sheares Avenue (westbound) / ECP city",
+      "km": 0.4,
+      "notes": "Southbound exit and northbound entrance only",
+      "usableIn": [
+        "towards_mce"
+      ]
+    },
+    "3": {
+      "destinations": "PIE towards Tuas",
+      "km": 3.6,
+      "usableIn": [
+        "towards_tpe",
+        "towards_mce"
+      ]
+    },
+    "5": {
+      "destinations": "Upper Paya Lebar Road",
+      "km": 4.9,
+      "notes": "Northbound exit to UPLR northbound; southbound entrance from Airport Rd westbound only",
+      "usableIn": [
+        "towards_tpe"
+      ]
+    },
+    "6": {
+      "destinations": "Bartley Road East (eastbound)",
+      "km": 6.1,
+      "notes": "Northbound exit only",
+      "usableIn": [
+        "towards_tpe"
+      ],
+      "tie": 1
+    },
+    "10": {
+      "destinations": "Buangkok East Drive towards Tampines Road",
+      "km": 10.9,
+      "usableIn": [
+        "towards_tpe",
+        "towards_mce"
+      ]
+    },
+    "1A": {
+      "destinations": "ECP towards Changi",
+      "km": 0.4,
+      "usableIn": [
+        "towards_tpe",
+        "towards_mce"
+      ]
+    },
+    "2A": {
+      "destinations": "Nicoll Highway, Stadium Drive, Stadium Road",
+      "km": 1.6,
+      "usableIn": [
+        "towards_tpe",
+        "towards_mce"
+      ]
+    },
+    "2B": {
+      "destinations": "PIE towards Tuas / PIE towards Changi",
+      "km": 2.2,
+      "notes": "Northbound exit and southbound entrance only",
+      "usableIn": [
+        "towards_tpe"
+      ]
+    },
+    "2C": {
+      "destinations": "Sims Avenue",
+      "km": 2.8,
+      "notes": "Southbound exit and northbound entrance only",
+      "usableIn": [
+        "towards_mce"
+      ]
+    },
+    "6S": {
+      "destinations": "Bartley Road East, Airport Road",
+      "km": 6.1,
+      "notes": "Southbound exit only; same chainage as exit 6",
+      "usableIn": [
+        "towards_mce"
+      ],
+      "tie": 2
+    },
+    "9A": {
+      "destinations": "Tampines Road, Hougang, Tampines Ave 10",
+      "km": 8.8,
+      "usableIn": [
+        "towards_tpe",
+        "towards_mce"
+      ]
+    },
+    "9B": {
+      "destinations": "Buangkok Drive towards Sengkang",
+      "km": 9.8,
+      "usableIn": [
+        "towards_tpe"
+      ]
+    },
+    "9C": {
+      "destinations": "TPE towards CTE/SLE, Halus Link, Punggol Central",
+      "km": 11.1,
+      "usableIn": [
+        "towards_tpe",
+        "towards_mce"
+      ]
+    }
+  }
+}
