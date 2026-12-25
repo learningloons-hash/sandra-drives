@@ -60,13 +60,14 @@ describe("OneMap place resolution", () => {
   it("resolves 6-digit postal codes", async () => {
     const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input.toString();
-      if (url.includes("searchVal=550120") || url.includes("searchVal=Singapore+550120")) {
+      if (url.includes("searchVal=018956") || url.includes("searchVal=Singapore+018956")) {
         return onemapResponse({
           results: [
             {
-              LATITUDE: "1.3531",
-              LONGITUDE: "103.8774",
-              ADDRESS: "550120 STREET SINGAPORE",
+              LATITUDE: "1.2834",
+              LONGITUDE: "103.8607",
+              ADDRESS: "10 BAYFRONT AVENUE SINGAPORE 018956",
+              BUILDINGNAME: "MARINA BAY SANDS",
             },
           ],
         });
@@ -74,9 +75,9 @@ describe("OneMap place resolution", () => {
       return onemapResponse({ results: [] });
     }) as typeof fetch;
 
-    const hit = await resolvePlaceQuery("550120", config, fetchImpl);
-    expect(hit?.lat).toBeCloseTo(1.3531, 3);
-    expect(hit?.googleAddress).toBe("Singapore 550120");
+    const hit = await resolvePlaceQuery("018956", config, fetchImpl);
+    expect(hit?.lat).toBeCloseTo(1.2834, 3);
+    expect(hit?.googleAddress).toBe("Singapore 018956");
   });
 
   it("resolves The Quartz condominium name", async () => {
@@ -137,7 +138,7 @@ describe("OneMap place resolution", () => {
     const fetchImpl = vi.fn(async () =>
       onemapResponse({ message: "Unauthorized" }, 401),
     ) as typeof fetch;
-    const fail = await resolveViaOneMap("797464", fetchImpl);
+    const fail = await resolveViaOneMap("238839", fetchImpl);
     expect(fail.ok).toBe(false);
     if (!fail.ok) expect(fail.failure.kind).toBe("unauthorized");
   });
@@ -146,8 +147,8 @@ describe("OneMap place resolution", () => {
     const v = oneMapSearchVariants("Buangkok MRT");
     expect(v).toContain("Buangkok MRT");
     expect(v.some((s) => /station/i.test(s))).toBe(true);
-    const p = oneMapSearchVariants("550120");
-    expect(p).toContain("550120");
-    expect(p).toContain("Singapore 550120");
+    const p = oneMapSearchVariants("018956");
+    expect(p).toContain("018956");
+    expect(p).toContain("Singapore 018956");
   });
 });

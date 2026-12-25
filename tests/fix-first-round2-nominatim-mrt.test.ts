@@ -82,7 +82,7 @@ describe("Nominatim MRT station preference", () => {
           ADDRESS: "BUANGKOK GREEN",
         },
       ],
-      "Buangkok MRT",
+      true,
     );
     expect(row?.BUILDINGNAME).toMatch(/MRT STATION/i);
   });

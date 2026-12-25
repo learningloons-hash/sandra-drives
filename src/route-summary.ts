@@ -465,21 +465,33 @@ export function syncEventsWithExpresswayLegs(
   const sorted = [...events].sort((a, b) => a.order - b.order);
   const joins = sorted.filter((e) => e.type === "join_expressway");
 
-  for (const leg of legs) {
+  for (let li = 0; li < legs.length; li++) {
+    const leg = legs[li]!;
     if (!leg.expressway) continue;
-    const join = joins.find((j) => j.order === leg.joinOrder);
-    if (!join?.expressway) continue;
+    const legOcc = legs
+      .slice(0, li)
+      .filter((l) => l.expressway === leg.expressway).length;
+    const joinsForEw = joins.filter((j) => j.expressway === leg.expressway);
+    const join = joinsForEw[legOcc];
+    if (!join?.expressway || join.expressway !== leg.expressway) continue;
 
-    if (leg.directionKey && !join.continuationFrom) {
-      join.directionKey = leg.directionKey;
+    if (leg.directionKey) {
+      if (join.continuationFrom) {
+        if (join.expressway === leg.expressway) {
+          join.directionKey = leg.directionKey;
+        }
+      } else {
+        join.directionKey = leg.directionKey;
+      }
     }
 
     const leaveId = parseLeaveExitIdFromLeg(leg.leaveExitId);
-    let legDir = leg.directionKey;
-    if (join.continuationFrom === "CTE" && leg.expressway === "SLE") {
-      legDir = join.directionKey ?? "towards_bke";
-    }
-    if (leg.expressway === "SLE" && leaveId === "1") {
+    let legDir = leg.directionKey ?? join.directionKey;
+    if (
+      leg.expressway === "SLE" &&
+      leaveId === "1" &&
+      legDir !== "towards_cte"
+    ) {
       legDir = "towards_bke";
     }
 

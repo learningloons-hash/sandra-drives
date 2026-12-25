@@ -38,6 +38,7 @@ import { resolvePlace } from "./places.js";
 import {
   googleAddressForVia,
   humanizeRouteEndpoint,
+  parseSingaporePostalCode,
   placeResolutionErrorMessage,
   resolvePlaceQuery,
   resolveViaOneMap,
@@ -258,6 +259,13 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
           ),
         ];
         const routeEwDirections = (() => {
+          const fromLegs = (summary.detail.expresswayLegs ?? [])
+            .filter((leg) => leg.directionKey)
+            .map((leg) => ({
+              code: leg.expressway,
+              directionKey: leg.directionKey!,
+            }));
+          if (fromLegs.length > 0) return fromLegs;
           const byEw = new Map<string, string>();
           for (const e of summary.events) {
             if (e.expressway && e.directionKey) {
@@ -389,6 +397,13 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
             ),
           ];
           const routeEwDirections = (() => {
+            const fromLegs = (routeSummary.detail.expresswayLegs ?? [])
+              .filter((leg) => leg.directionKey)
+              .map((leg) => ({
+                code: leg.expressway,
+                directionKey: leg.directionKey!,
+              }));
+            if (fromLegs.length > 0) return fromLegs;
             const byEw = new Map<string, string>();
             for (const e of routeSummary.events) {
               if (e.expressway && e.directionKey) {
@@ -496,6 +511,46 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
           getRoadWorks(config, fetchImpl),
         ]);
 
+        const radiusM = (radius_km ?? 2) * 1000;
+
+        if (isExpresswayCode(area)) {
+          const textForSearch = area.toUpperCase();
+          const nearIncidents = filterIncidentsNear(
+            incidents,
+            textForSearch,
+            undefined,
+            radiusM,
+            "expressway",
+          ).slice(0, 8);
+          const roadWorksResult = filterRoadWorksNear(
+            roadworks,
+            textForSearch,
+            undefined,
+            radiusM,
+            undefined,
+            "expressway",
+          );
+          const nearWorks = roadWorksResult.matches;
+          const parts: string[] = [];
+          if (nearIncidents.length === 0 && nearWorks.length === 0) {
+            parts.push(`No LTA incidents or road works matched ${textForSearch}.`);
+          } else {
+            for (const inc of nearIncidents) {
+              const short = inc.Message.replace(
+                /^\(\d+\/\d+\)\d{1,2}:\d{2}\s*/,
+                "",
+              );
+              parts.push(`${inc.Type}: ${short}`);
+            }
+            for (const w of nearWorks) {
+              parts.push(`Road works on ${w.RoadName} until ${w.EndDate}.`);
+            }
+          }
+          return {
+            content: [{ type: "text" as const, text: parts.join(" ") }],
+          };
+        }
+
         const coords = parseLatLng(area);
         const resolved =
           coords === null
@@ -509,22 +564,17 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
             ? { lat: place.lat, lng: place.lng }
             : undefined);
 
-        if (coords === null && !anchor) {
+        if (coords === null && !anchor && parseSingaporePostalCode(area)) {
           const fail = await resolveViaOneMap(area, fetchImpl);
           return speakableToolError(
             placeResolutionErrorMessage(area, fail.ok ? undefined : fail.failure),
           );
         }
 
-        const radiusM = (radius_km ?? 2) * 1000;
-
         let searchKind: IncidentSearchKind;
         let textForSearch: string;
 
-        if (isExpresswayCode(area)) {
-          searchKind = "expressway";
-          textForSearch = area.toUpperCase();
-        } else if (anchor && place) {
+        if (anchor && place) {
           searchKind = "place_with_anchor";
           textForSearch = place.label;
         } else if (coords) {

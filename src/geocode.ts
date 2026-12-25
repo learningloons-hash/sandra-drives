@@ -193,10 +193,10 @@ export function isNominatimStationHit(hit: NominatimHit): boolean {
 
 export function pickNominatimHit(
   results: NominatimHit[],
-  query: string,
+  mrtLrtContext: boolean,
 ): NominatimHit | undefined {
   if (results.length === 0) return undefined;
-  if (isMrtLrtQuery(query)) {
+  if (mrtLrtContext) {
     const stations = results.filter((r) => isNominatimStationHit(r));
     if (stations.length > 0) return stations[0];
     return undefined;
@@ -221,11 +221,11 @@ function isOneMapMrtStationRow(
 
 export function pickOneMapResultRow(
   results: OneMapSearchResult["results"] | undefined,
-  searchVal: string,
+  mrtLrtContext: boolean,
 ): NonNullable<OneMapSearchResult["results"]>[number] | undefined {
   const rows = results ?? [];
   if (rows.length === 0) return undefined;
-  if (isMrtLrtQuery(searchVal)) {
+  if (mrtLrtContext) {
     const station = rows.find((r) => isOneMapMrtStationRow(r));
     return station;
   }
@@ -243,6 +243,7 @@ function labelFromNominatim(hit: NominatimHit): string {
 async function nominatimSearch(
   query: string,
   fetchImpl: typeof fetch,
+  mrtLrtContext: boolean,
 ): Promise<ResolvedPlace | null> {
   const url = new URL(NOMINATIM_SEARCH_URL);
   url.searchParams.set("countrycodes", "sg");
@@ -261,7 +262,7 @@ async function nominatimSearch(
   }
   if (!res.ok) return null;
   const data = (await res.json()) as NominatimHit[];
-  const hit = pickNominatimHit(data, query);
+  const hit = pickNominatimHit(data, mrtLrtContext);
   if (!hit) return null;
   const lat = Number(hit.lat);
   const lng = Number(hit.lon);
@@ -389,6 +390,7 @@ export function hasOneMapCredentials(): boolean {
 export async function oneMapElasticSearch(
   searchVal: string,
   fetchImpl: typeof fetch,
+  options?: { mrtLrtContext?: boolean },
 ): Promise<
   | { ok: true; place: ResolvedPlace; cacheKey: string }
   | { ok: false; failure: GeocodeSearchFailure }
@@ -442,7 +444,10 @@ export async function oneMapElasticSearch(
     };
   }
 
-  const row = pickOneMapResultRow(raw.data?.results, searchVal);
+  const row = pickOneMapResultRow(
+    raw.data?.results,
+    options?.mrtLrtContext ?? isMrtLrtQuery(searchVal),
+  );
   const place = row ? placeFromOneMapRow(row, searchVal) : null;
   if (!place) {
     return {
@@ -462,12 +467,13 @@ async function resolveViaNominatim(
   input: string,
   fetchImpl: typeof fetch,
 ): Promise<{ ok: true; place: ResolvedPlace } | { ok: false }> {
+  const mrtLrtContext = isMrtLrtQuery(input);
   for (const query of nominatimQueries(input)) {
     const cacheKey = normalizePlaceKey(`nominatim:${query}`);
     const cached = placeCache.get(cacheKey);
     if (cached) return { ok: true, place: cached };
 
-    const place = await nominatimSearch(query, fetchImpl);
+    const place = await nominatimSearch(query, fetchImpl, mrtLrtContext);
     if (!place) continue;
     placeCache.set(cacheKey, place);
     return { ok: true, place };
@@ -489,10 +495,13 @@ export async function resolveViaOneMap(
   };
 
   const hasOneMapCreds = hasOneMapCredentials();
+  const mrtLrtContext = isMrtLrtQuery(input);
 
   try {
     for (const variant of variants) {
-      const hit = await oneMapElasticSearch(variant, fetchImpl);
+      const hit = await oneMapElasticSearch(variant, fetchImpl, {
+        mrtLrtContext,
+      });
       if (hit.ok) return { ok: true, place: hit.place, source: "onemap" };
       lastFailure = hit.failure;
     }
