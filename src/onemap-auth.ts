@@ -32,6 +32,7 @@ async function fetchOneMapTokenFromCredentials(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
+      signal: AbortSignal.timeout(8000),
     });
   } catch {
     return undefined;

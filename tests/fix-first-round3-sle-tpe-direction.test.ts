@@ -14,14 +14,7 @@ describe("SLE eastbound after CTE", () => {
     ];
     const summary = buildRouteSummaryFromSteps(steps, 16, 10000);
     expect(summary.speakable.toLowerCase()).not.toMatch(/toward\s+bke/);
-    expect(summary.speakable.toLowerCase()).toMatch(/tpe|cte/i);
-
-    const sleJoin = summary.events.find(
-      (e) =>
-        e.type === "join_expressway" &&
-        e.expressway === "SLE" &&
-        e.continuationFrom === "CTE",
-    );
-    expect(sleJoin?.directionKey).toBe("towards_cte");
+    expect(summary.speakable.toLowerCase()).toMatch(/toward\s+tpe/);
+    expect(summary.speakable.toLowerCase()).not.toMatch(/toward\s+cte/);
   });
 });

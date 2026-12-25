@@ -449,7 +449,13 @@ export function filterRoadWorksNear(
         (a, b) =>
           (a.distanceM ?? 0) - (b.distanceM ?? 0) || b.score - a.score,
       );
-      const deduped = dedupeRoadWorksByRoadAndDates(scored.map((s) => s.work));
+      let deduped = dedupeRoadWorksByRoadAndDates(scored.map((s) => s.work));
+      if (q && kind !== "geo_only" && kind !== "expressway") {
+        const textOnly = active.filter((w) =>
+          roadWorkMatchesQuery(w, q, "free_text"),
+        );
+        deduped = dedupeRoadWorksByRoadAndDates([...deduped, ...textOnly]);
+      }
       return {
         matches: deduped.slice(0, maxResults),
         geoAvailableInFeed: true,

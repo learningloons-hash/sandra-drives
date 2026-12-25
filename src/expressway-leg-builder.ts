@@ -700,9 +700,6 @@ function sleDirectionAfterCteHandover(leg: RawLeg): string | undefined {
     /\bcte\b/i.test(leg.joinContextText ?? "");
   if (!fromCte) return undefined;
   const text = `${leg.joinInstruction} ${leg.joinContextText ?? ""}`;
-  if (/\btpe\b|\bchangi\b|\btampines\b/i.test(text)) {
-    return "towards_cte";
-  }
   if (/\bbke\b|\bwoodlands\b|\byio\s+chu\s+kang\b/i.test(text)) {
     return "towards_bke";
   }

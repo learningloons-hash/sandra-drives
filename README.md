@@ -18,13 +18,13 @@ Example combined answer style: *"Exit 5 in 1.3 km, 14 min to Indoor Stadium, Sta
 | `incidents_near` | Accidents, road blocks and road works near an area, expressway, coordinates, or along a route. With `route_from` + `route_to`, optional `route_diff` + `route_watch_key` return **only new** route-matched items since the last check (baseline = 0 new). | LTA DataMall `TrafficIncidents` + `RoadWorks` (cached) |
 | `carpark_availability` | Nearest carparks and available lot counts | LTA DataMall `CarParkAvailabilityv2` (cached) |
 
-Place names and **6-digit postal codes** for `carpark_availability` and `incidents_near` use the built-in landmark list (`data/places.json`) first, then [OneMap](https://www.onemap.gov.sg/apidocs/search/) elastic search when configured, else **free OpenStreetMap Nominatim** (Singapore-only, cached; no Google geocoding). Coordinates (`lat,lng`) always work. MRT/LRT queries prefer railway station results (e.g. `Buangkok MRT` → the station, not a nearby shop).
+Place names and **6-digit postal codes** for `carpark_availability` and `incidents_near` use the built-in landmark list (`data/places.json`) first, then [OneMap](https://www.onemap.gov.sg/apidocs/search/) elastic search when configured, else **free OpenStreetMap Nominatim** as a **best-effort** fallback (Singapore-only, cached; no Google geocoding). Nominatim is rate-limited and may block or throttle datacenter/cloud IPs, so **OneMap credentials are recommended** for reliable place and postal lookup in production. Coordinates (`lat,lng`) always work. MRT/LRT queries prefer railway station results (e.g. `Buangkok MRT` → the station, not a nearby shop).
 
 ## Data sources and accounts you need
 
 - **LTA DataMall**: free account key from <https://datamall.lta.gov.sg/>. Used for incidents, road works and carpark availability.
 - **Google Routes API**: a Google Cloud API key with the **Routes API** enabled. Used for `eta` and `route_summary`. Only `computeRoutes` is called (not Route Matrix). Google bills Routes usage under its own pricing, so set a quota or budget alert in Google Cloud.
-- **OneMap** (optional): `ONEMAP_EMAIL` + `ONEMAP_PASSWORD` auto-refresh a token every ~3 days, or set `ONEMAP_TOKEN` alone. If OneMap is unavailable, Nominatim provides zero-config fallback.
+- **OneMap** (optional but recommended): `ONEMAP_EMAIL` + `ONEMAP_PASSWORD` auto-refresh a token every ~3 days, or set `ONEMAP_TOKEN` alone. Without OneMap, Nominatim is tried as a **best-effort** zero-config fallback; it can fail or rate-limit from cloud hosts, so do not rely on it alone for production geocoding.
 - Results are cached in memory for short periods (see the `CACHE_TTL_*` variables) to limit upstream calls.
 
 ## Configuration

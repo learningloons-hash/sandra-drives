@@ -89,11 +89,39 @@ export function normalizeNominatimPostcode6(
   return digits.slice(-6);
 }
 
-export function isNominatimCountryOrCityHit(hit: NominatimHit): boolean {
+const COARSE_NOMINATIM_ADDRESSTYPES = new Set([
+  "country",
+  "state",
+  "city",
+  "region",
+]);
+
+/** City-centre fallback Nominatim returns for unknown Singapore queries. */
+const SINGAPORE_CENTRE_LAT = 1.2899;
+const SINGAPORE_CENTRE_LNG = 103.8519;
+
+export function userQueryAllowsCoarseSingapore(input: string): boolean {
+  return /^\s*singapore\s*$/i.test(input.trim());
+}
+
+export function isNominatimCoarseAdministrativeHit(hit: NominatimHit): boolean {
   if (hit.class === "boundary") return true;
   if (hit.type === "country" || hit.type === "administrative") return true;
-  if (hit.addresstype === "country") return true;
+  if (hit.addresstype && COARSE_NOMINATIM_ADDRESSTYPES.has(hit.addresstype)) {
+    return true;
+  }
   const name = (hit.name ?? "").trim();
+  const lat = Number(hit.lat);
+  const lng = Number(hit.lon);
+  if (
+    name.toLowerCase() === "singapore" &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat - SINGAPORE_CENTRE_LAT) < 0.02 &&
+    Math.abs(lng - SINGAPORE_CENTRE_LNG) < 0.02
+  ) {
+    return true;
+  }
   if (
     name.toLowerCase() === "singapore" &&
     !hit.address?.postcode &&
@@ -104,12 +132,17 @@ export function isNominatimCountryOrCityHit(hit: NominatimHit): boolean {
   return false;
 }
 
+/** @deprecated Use isNominatimCoarseAdministrativeHit */
+export function isNominatimCountryOrCityHit(hit: NominatimHit): boolean {
+  return isNominatimCoarseAdministrativeHit(hit);
+}
+
 export function pickNominatimHitForPostal(
   results: NominatimHit[],
   requiredPostal: string,
 ): NominatimHit | undefined {
   for (const hit of results) {
-    if (isNominatimCountryOrCityHit(hit)) continue;
+    if (isNominatimCoarseAdministrativeHit(hit)) continue;
     const pc = normalizeNominatimPostcode6(hit.address?.postcode);
     if (pc === requiredPostal) return hit;
   }
@@ -290,14 +323,21 @@ export function isNominatimStationHit(hit: NominatimHit): boolean {
 export function pickNominatimHit(
   results: NominatimHit[],
   mrtLrtContext: boolean,
+  userInput?: string,
 ): NominatimHit | undefined {
   if (results.length === 0) return undefined;
+  const allowCoarse =
+    userInput !== undefined && userQueryAllowsCoarseSingapore(userInput);
+  const candidates = allowCoarse
+    ? results
+    : results.filter((r) => !isNominatimCoarseAdministrativeHit(r));
+  if (candidates.length === 0) return undefined;
   if (mrtLrtContext) {
-    const stations = results.filter((r) => isNominatimStationHit(r));
+    const stations = candidates.filter((r) => isNominatimStationHit(r));
     if (stations.length > 0) return stations[0];
     return undefined;
   }
-  return results[0];
+  return candidates[0];
 }
 
 function isOneMapMrtStationRow(
@@ -341,6 +381,7 @@ async function nominatimSearch(
   fetchImpl: typeof fetch,
   mrtLrtContext: boolean,
   postalContext: string | null = null,
+  geocodeUserInput?: string,
 ): Promise<ResolvedPlace | null> {
   const url = new URL(NOMINATIM_SEARCH_URL);
   url.searchParams.set("countrycodes", "sg");
@@ -370,7 +411,7 @@ async function nominatimSearch(
   const data = (await res.json()) as NominatimHit[];
   const hit = postalContext
     ? pickNominatimHitForPostal(data, postalContext)
-    : pickNominatimHit(data, mrtLrtContext);
+    : pickNominatimHit(data, mrtLrtContext, geocodeUserInput);
   if (!hit) return null;
   const lat = Number(hit.lat);
   const lng = Number(hit.lon);
@@ -592,6 +633,7 @@ async function resolveViaNominatim(
       fetchImpl,
       mrtLrtContext,
       queryPostal,
+      input,
     );
     if (!place) continue;
     placeCache.set(cacheKey, place);

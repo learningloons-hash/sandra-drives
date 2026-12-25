@@ -1061,6 +1061,31 @@ function formatDirectionLabel(directionKey: string | undefined): string {
     .join(" ");
 }
 
+function formatJoinDirectionPart(
+  join: RouteSummaryEvent,
+  legDir: string | undefined,
+): string {
+  if (join.continuationFrom && join.expressway === "SLE") {
+    const hint = extractTowardHint(join.googleInstruction);
+    if (hint) {
+      if (/\btpe\b/i.test(hint) && legDir === "towards_cte") {
+        return " toward TPE";
+      }
+      if (
+        /\bbke\b|\bwoodlands\b/i.test(hint) &&
+        legDir === "towards_bke"
+      ) {
+        return " toward BKE";
+      }
+      if (/\byio\s+chu\s+kang\b/i.test(hint) && legDir === "towards_bke") {
+        return " toward Yio Chu Kang";
+      }
+    }
+  }
+  const dir = formatDirectionLabel(legDir);
+  return dir ? ` toward ${dir}` : "";
+}
+
 function titleCaseToken(word: string): string {
   if (word.length <= 4 && word === word.toLowerCase()) {
     return word.toUpperCase();
@@ -1184,8 +1209,7 @@ function buildSpeakableOverview(
       if (deferredCteForSleExit.has(e.order)) continue;
       const joinIdx = joins.indexOf(e);
       const legDir = joinDirectionFromLeg(e, joinIdx, joins, expresswayLegs);
-      const dir = formatDirectionLabel(legDir);
-      const dirPart = dir ? ` toward ${dir}` : "";
+      const dirPart = formatJoinDirectionPart(e, legDir);
       const pairedExit = sorted.find(
         (x) =>
           x.type === "exit_expressway" &&
@@ -1212,9 +1236,10 @@ function buildSpeakableOverview(
           `Uses ${e.expressway}${dirPart}, leaving at ${spokenExitClause(pairedExit)}.`,
         );
       } else {
+        const soloDir = formatDirectionLabel(legDir);
         body.push(
-          dir
-            ? `Uses ${e.expressway} toward ${dir}.`
+          soloDir
+            ? `Uses ${e.expressway} toward ${soloDir}.`
             : `Uses ${e.expressway}.`,
         );
       }

@@ -19,7 +19,7 @@ describe("CTE to SLE continuation direction", () => {
     const summary = buildRouteSummaryFromSteps(steps, 20, 12000);
     const lower = summary.speakable.toLowerCase();
     expect(lower).toContain("continuing onto sle");
-    expect(lower).toMatch(/toward\s+bke/);
+    expect(lower).toMatch(/toward\s+(bke|yio chu kang)/);
     expect(lower).not.toMatch(/toward\s+cte/);
 
     const sleExit = summary.events.find(

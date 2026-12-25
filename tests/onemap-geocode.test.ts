@@ -138,7 +138,13 @@ describe("OneMap place resolution", () => {
 
   it("fails cleanly on OneMap miss", async () => {
     process.env.ONEMAP_TOKEN = "test-token";
-    const fetchImpl = vi.fn(async () => onemapResponse({ results: [] })) as typeof fetch;
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("nominatim")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      return onemapResponse({ results: [] });
+    }) as typeof fetch;
     const fail = await resolveViaOneMap("ZZZZ Not A Place 000", fetchImpl);
     expect(fail.ok).toBe(false);
     if (!fail.ok) expect(fail.failure.kind).toBe("no_match");

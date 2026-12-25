@@ -23,7 +23,9 @@ import {
 } from "./clients/lta-datamall.js";
 import {
   dedupeIncidentsByMessage,
+  incidentMatchesPlaceOnRoad,
   isExpresswayCode,
+  normalizeIncidentDedupeKey,
   roadWorkDedupeKey,
 } from "./lta-text-match.js";
 import type { RoadWork } from "./clients/lta-datamall.js";
@@ -61,13 +63,38 @@ import { speakableToolError, toSpeakableToolError } from "./tool-errors.js";
 import type { IncidentSearchKind } from "./clients/lta-datamall.js";
 import type { RouteWaypointResolved } from "./clients/google-routes.js";
 
-function unionIncidentNearMatches(
-  ...groups: IncidentNearMatch[][]
+const INCIDENTS_NEAR_SPEAK_CAP = 8;
+
+function incidentNearKey(inc: IncidentNearMatch): string {
+  return `${inc.Type}|${normalizeIncidentDedupeKey(inc.Message)}`;
+}
+
+/** Keep far road-name text hits when a full 2 km radius bubble would crowd them out. */
+function capIncidentsPreservingFarRoadText(
+  byRadius: IncidentNearMatch[],
+  byText: IncidentNearMatch[],
+  roadQuery: string,
+  radiusM: number,
+  cap = INCIDENTS_NEAR_SPEAK_CAP,
 ): IncidentNearMatch[] {
-  return dedupeIncidentsByMessage(groups.flat()).sort(
+  const dedupedRadius = dedupeIncidentsByMessage(byRadius).sort(
     (a, b) =>
       (a.distanceM ?? Number.POSITIVE_INFINITY) -
       (b.distanceM ?? Number.POSITIVE_INFINITY),
+  );
+  const dedupedText = dedupeIncidentsByMessage(byText);
+  const radiusKeys = new Set(dedupedRadius.map(incidentNearKey));
+
+  const farRoadText = dedupedText.filter((inc) => {
+    if (!incidentMatchesPlaceOnRoad(inc.Message, roadQuery)) return false;
+    if (radiusKeys.has(incidentNearKey(inc))) return false;
+    const d = inc.distanceM;
+    return d === undefined || d > radiusM;
+  });
+
+  return dedupeIncidentsByMessage([...farRoadText, ...dedupedRadius]).slice(
+    0,
+    cap,
   );
 }
 
@@ -641,10 +668,12 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
             radiusM,
             "free_text",
           );
-          nearIncidents = unionIncidentNearMatches(
+          nearIncidents = capIncidentsPreservingFarRoadText(
             byRadiusIncidents,
             byTextIncidents,
-          ).slice(0, 8);
+            roadQuery,
+            radiusM,
+          );
 
           const byRadiusWorks = filterRoadWorksNear(
             roadworks,
