@@ -34,15 +34,56 @@ import {
 } from "./clients/lta-datamall.js";
 import { resolvePlace } from "./places.js";
 import {
+  googleAddressForVia,
   humanizeRouteEndpoint,
-  isPostalOnlyPlaceInput,
-  postalNeedsCoordinatesMessage,
+  placeResolutionErrorMessage,
   resolvePlaceQuery,
+  resolveViaOneMap,
+  resolveViaWaypoint,
 } from "./geocode.js";
+import {
+  defaultRouteWatchKey,
+  diffRouteIncidentsForWatch,
+  incidentLineId,
+} from "./route-incident-watch.js";
 import { SERVICE_NAME } from "./service-name.js";
 import { speakableToolError, toSpeakableToolError } from "./tool-errors.js";
 import { isExpresswayCode } from "./lta-text-match.js";
 import type { IncidentSearchKind } from "./clients/lta-datamall.js";
+import type { RouteWaypointResolved } from "./clients/google-routes.js";
+
+async function buildViaRouteOptions(
+  via: string | undefined,
+  config: AppConfig,
+  fetchImpl: typeof fetch,
+): Promise<{
+  options?: { via?: RouteWaypointResolved };
+  viaLabel?: string;
+  error?: string;
+}> {
+  if (!via?.trim()) return {};
+  const viaT = via.trim();
+  const viaResolved = await resolveViaWaypoint(viaT, config, fetchImpl);
+  if (!viaResolved) {
+    const fail = await resolveViaOneMap(viaT, fetchImpl);
+    return {
+      error: placeResolutionErrorMessage(
+        viaT,
+        fail.ok ? undefined : fail.failure,
+      ),
+    };
+  }
+  return {
+    viaLabel: viaResolved.label,
+    options: {
+      via: {
+        lat: viaResolved.lat,
+        lng: viaResolved.lng,
+        address: googleAddressForVia(viaT, viaResolved),
+      },
+    },
+  };
+}
 
 export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fetch): McpServer {
   const server = new McpServer({
@@ -163,13 +204,27 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
       inputSchema: {
         from: z.string().describe("Origin place name or lat,lng"),
         to: z.string().describe("Destination place name or lat,lng"),
+        via: z
+          .string()
+          .optional()
+          .describe(
+            "Optional waypoint (place name or lat,lng), e.g. Lornie, to route through that road.",
+          ),
       },
     },
-    async ({ from, to }) => {
+    async ({ from, to, via }) => {
       try {
         const fromT = collapseWhitespace(from);
         const toT = collapseWhitespace(to);
-        const route = await computeDrivingRoute(config, fromT, toT, fetchImpl);
+        const viaBuilt = await buildViaRouteOptions(via, config, fetchImpl);
+        if (viaBuilt.error) return speakableToolError(viaBuilt.error);
+        const route = await computeDrivingRoute(
+          config,
+          fromT,
+          toT,
+          fetchImpl,
+          viaBuilt.options,
+        );
         const firstRoad = route.steps
           .map((s) => extractPlaceName(s.navigationInstruction?.instructions ?? ""))
           .find(Boolean);
@@ -180,6 +235,8 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
           firstRoad,
         );
         const toLabel = await humanizeRouteEndpoint(toT, config, fetchImpl);
+        const viaNote =
+          via?.trim() && viaBuilt.viaLabel ? ` Via ${viaBuilt.viaLabel}.` : "";
         const summaries = dedupeRouteSummaries(
           route.alternatives.map((alt) =>
             buildRouteSummaryFromSteps(
@@ -224,9 +281,14 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
         );
         const head =
           parseLatLng(fromT) || parseLatLng(toT)
-            ? `From ${fromLabel} to ${toLabel}. `
-            : "";
-        const detailJson = JSON.stringify(summary.detail);
+            ? `From ${fromLabel} to ${toLabel}.${viaNote} `
+            : viaNote
+              ? `${viaNote.trim()} `
+              : "";
+        const detailJson = JSON.stringify({
+          ...summary.detail,
+          via: viaBuilt.viaLabel ?? undefined,
+        });
         return {
           content: [
             {
@@ -275,9 +337,29 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
           .max(3000)
           .optional()
           .describe("Max distance from route polyline (default 800 m)."),
+        route_diff: z
+          .boolean()
+          .optional()
+          .describe(
+            "With route_from and route_to: return only new incidents/road works since the last check for route_watch_key (baseline records current items with 0 new).",
+          ),
+        route_watch_key: z
+          .string()
+          .optional()
+          .describe(
+            "Stable id for route_diff state (default derived from route endpoints and corridor).",
+          ),
       },
     },
-    async ({ area_or_route, radius_km, route_from, route_to, route_corridor_m }) => {
+    async ({
+      area_or_route,
+      radius_km,
+      route_from,
+      route_to,
+      route_corridor_m,
+      route_diff,
+      route_watch_key,
+    }) => {
       try {
         const area = area_or_route?.trim() ?? "";
         const corridorM = route_corridor_m ?? 800;
@@ -329,6 +411,54 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
             corridorM,
             ewCodes,
           );
+          const incidentLines = onRouteIncidents.map((inc) => ({
+            id: incidentLineId(formatIncidentForRoute(inc)),
+            text: formatIncidentForRoute(inc),
+          }));
+          const workLines = onRouteWorks.map((w) => ({
+            id: incidentLineId(formatRoadWorkForRoute(w)),
+            text: formatRoadWorkForRoute(w),
+          }));
+
+          if (route_diff) {
+            const watchKey = defaultRouteWatchKey(
+              fromT,
+              toT,
+              corridorM,
+              route_watch_key,
+            );
+            const diff = diffRouteIncidentsForWatch(
+              watchKey,
+              incidentLines,
+              workLines,
+            );
+            const meta = diff.meta;
+            const prefix = `Route watch (${meta.mode}): ${meta.newIncidentCount + meta.newRoadWorkCount} new (${meta.totalActive} active on route).`;
+            const parts: string[] = [prefix];
+            for (const t of diff.newIncidents) parts.push(t);
+            for (const t of diff.newRoadWorks) parts.push(t);
+            if (
+              meta.mode === "diff" &&
+              diff.newIncidents.length === 0 &&
+              diff.newRoadWorks.length === 0
+            ) {
+              parts.push("No new incidents or road works since last check.");
+            }
+            if (routePoints.length === 0) {
+              parts.push(
+                "Route step map pins unavailable; used expressway text matching only.",
+              );
+            }
+            return {
+              content: [
+                {
+                  type: "text" as const,
+                  text: `${parts.join(" ")}\n\n${JSON.stringify({ routeWatch: meta })}`,
+                },
+              ],
+            };
+          }
+
           const parts: string[] = [];
           if (onRouteIncidents.length === 0 && onRouteWorks.length === 0) {
             parts.push(`No LTA incidents or road works matched the route from ${fromT} to ${toT}.`);
@@ -374,8 +504,11 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
             ? { lat: place.lat, lng: place.lng }
             : undefined);
 
-        if (coords === null && isPostalOnlyPlaceInput(area) && !anchor) {
-          return speakableToolError(postalNeedsCoordinatesMessage(area));
+        if (coords === null && !anchor) {
+          const fail = await resolveViaOneMap(area, fetchImpl);
+          return speakableToolError(
+            placeResolutionErrorMessage(area, fail.ok ? undefined : fail.failure),
+          );
         }
 
         const radiusM = (radius_km ?? 2) * 1000;
@@ -505,11 +638,12 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
             !Number.isFinite(place.lat) ||
             !Number.isFinite(place.lng))
         ) {
-          if (isPostalOnlyPlaceInput(placeInput)) {
-            return speakableToolError(postalNeedsCoordinatesMessage(placeInput));
-          }
+          const fail = await resolveViaOneMap(placeInput, fetchImpl);
           return speakableToolError(
-            `Unknown place "${placeInput}". Use lat,lng or a known landmark.`,
+            placeResolutionErrorMessage(
+              placeInput,
+              fail.ok ? undefined : fail.failure,
+            ),
           );
         }
         const { lat, lng } = coords ?? place!;

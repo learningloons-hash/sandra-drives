@@ -14,11 +14,11 @@ Example combined answer style: *"Exit 5 in 1.3 km, 14 min to Indoor Stadium, Sta
 |----------|---------|-------------|
 | `next_exits` | Upcoming expressway exits in the direction of travel, with km-marker based distance hints | Curated JSON in `data/expressways/` (10 expressway codes; see `data/expressways/SOURCES.md`). **Roadside LTA signage is authoritative.** |
 | `eta` | Live drive time and distance, traffic-aware; compares alternatives when Google returns them | Google Routes API `computeRoutes` (`TRAFFIC_AWARE`) |
-| `route_summary` | Short spoken route overview (expressways used, joins and exits, alternatives), not turn-by-turn | Same `computeRoutes` response as `eta` (steps matched against the exit datasets), plus cached LTA incidents/road works on the route |
-| `incidents_near` | Accidents, road blocks and road works near an area, expressway, coordinates, or along a route | LTA DataMall `TrafficIncidents` + `RoadWorks` (cached) |
+| `route_summary` | Short spoken route overview (expressways used, joins and exits, alternatives), not turn-by-turn. Optional `via` (place name or `lat,lng`) adds a driving waypoint. | Same `computeRoutes` response as `eta` (steps matched against the exit datasets), plus cached LTA incidents/road works on the route |
+| `incidents_near` | Accidents, road blocks and road works near an area, expressway, coordinates, or along a route. With `route_from` + `route_to`, optional `route_diff` + `route_watch_key` return **only new** route-matched items since the last check (baseline = 0 new). | LTA DataMall `TrafficIncidents` + `RoadWorks` (cached) |
 | `carpark_availability` | Nearest carparks and available lot counts | LTA DataMall `CarParkAvailabilityv2` (cached) |
 
-Place names are resolved from a small built-in list of Singapore landmarks and town centres (`data/places.json`). Coordinates (`lat,lng`) always work. Postal codes need an optional OneMap token (`ONEMAP_TOKEN`).
+Place names and **6-digit postal codes** for `carpark_availability` and `incidents_near` are resolved from the built-in landmark list in `data/places.json` first, then [OneMap](https://www.onemap.gov.sg/apidocs/search/) elastic search (in-memory TTL cache; no Google geocoding). Coordinates (`lat,lng`) always work. OneMap may require an API token (`ONEMAP_TOKEN`); without it, lookup fails cleanly when OneMap returns 401.
 
 ## Data sources and accounts you need
 

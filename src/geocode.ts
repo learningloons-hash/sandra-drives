@@ -1,6 +1,17 @@
 import type { AppConfig } from "./config.js";
+import { BoundedTtlCache } from "./cache.js";
 import { normalizePlaceKey, parseLatLng } from "./geo.js";
 import { resolvePlace } from "./places.js";
+
+const ONEMAP_SEARCH_URL =
+  "https://www.onemap.gov.sg/api/common/elastic/search";
+const ONEMAP_CACHE_TTL_SECONDS = 3600;
+const ONEMAP_CACHE_MAX = 400;
+
+const oneMapPlaceCache = new BoundedTtlCache<ResolvedPlace>(
+  ONEMAP_CACHE_TTL_SECONDS,
+  ONEMAP_CACHE_MAX,
+);
 
 /** Six-digit Singapore postal code (0–8xxxxx per SingPost ranges). */
 export function parseSingaporePostalCode(input: string): string | null {
@@ -20,6 +31,11 @@ export interface ResolvedPlace {
   googleAddress?: string;
 }
 
+export type OneMapSearchFailure =
+  | { kind: "unreachable"; detail: string }
+  | { kind: "no_match"; detail: string }
+  | { kind: "unauthorized"; detail: string };
+
 interface OneMapSearchResult {
   found?: number;
   results?: Array<{
@@ -28,6 +44,7 @@ interface OneMapSearchResult {
     LATITUDE?: string;
     LONGITUDE?: string;
     BUILDINGNAME?: string;
+    BUILDING?: string;
   }>;
 }
 
@@ -41,34 +58,181 @@ interface OneMapRevgeocodeResult {
 }
 
 function oneMapHeaders(token: string): Record<string, string> {
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  if (!token) return {};
+  return { Authorization: token.startsWith("Bearer ") ? token : `Bearer ${token}` };
 }
 
-async function oneMapSearch(
+function placeFromOneMapRow(
+  row: NonNullable<OneMapSearchResult["results"]>[number],
   searchVal: string,
-  token: string,
-  fetchImpl: typeof fetch,
-): Promise<ResolvedPlace | null> {
-  if (!token) return null;
-  const url = new URL("https://www.onemap.gov.sg/api/common/elastic/search");
-  url.searchParams.set("searchVal", searchVal);
-  url.searchParams.set("returnGeom", "Y");
-  url.searchParams.set("getAddrDetails", "Y");
-  url.searchParams.set("pageNum", "1");
-  const res = await fetchImpl(url.toString(), { headers: oneMapHeaders(token) });
-  if (!res.ok) return null;
-  const data = (await res.json()) as OneMapSearchResult;
-  const row = data.results?.[0];
+): ResolvedPlace | null {
   if (!row?.LATITUDE || !row?.LONGITUDE) return null;
   const lat = Number(row.LATITUDE);
   const lng = Number(row.LONGITUDE);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const building =
+    row.BUILDINGNAME?.trim() || row.BUILDING?.trim() || undefined;
   const label =
-    row.BUILDINGNAME?.trim() ||
-    row.ADDRESS?.trim() ||
-    row.SEARCHVAL?.trim() ||
-    searchVal;
+    building || row.ADDRESS?.trim() || row.SEARCHVAL?.trim() || searchVal;
   return { lat, lng, label };
+}
+
+/** Build OneMap search variants (MRT station suffix, punctuation, postal forms). */
+export function oneMapSearchVariants(input: string): string[] {
+  const trimmed = input.trim().replace(/\s+/g, " ");
+  if (!trimmed) return [];
+
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const add = (s: string) => {
+    const t = s.trim().replace(/\s+/g, " ");
+    if (!t || seen.has(t.toLowerCase())) return;
+    seen.add(t.toLowerCase());
+    out.push(t);
+  };
+
+  add(trimmed);
+
+  const noPunct = trimmed.replace(/[.'’]/g, "").replace(/\s+/g, " ");
+  add(noPunct);
+
+  const postal = parseSingaporePostalCode(trimmed);
+  if (postal) {
+    add(postal);
+    add(`Singapore ${postal}`);
+  }
+
+  if (/\bmrt\b/i.test(trimmed) && !/\bstation\b/i.test(trimmed)) {
+    add(`${trimmed} Station`);
+    add(trimmed.replace(/\bmrt\b/i, "MRT Station"));
+  }
+
+  if (/\bstation\b/i.test(trimmed) && !/\bmrt\b/i.test(trimmed)) {
+    add(trimmed.replace(/\bstation\b/i, "MRT Station"));
+  }
+
+  return out;
+}
+
+async function fetchOneMapSearchRaw(
+  searchVal: string,
+  token: string,
+  fetchImpl: typeof fetch,
+): Promise<{ ok: boolean; status: number; data?: OneMapSearchResult; detail?: string }> {
+  const url = new URL(ONEMAP_SEARCH_URL);
+  url.searchParams.set("searchVal", searchVal);
+  url.searchParams.set("returnGeom", "Y");
+  url.searchParams.set("getAddrDetails", "Y");
+  url.searchParams.set("pageNum", "1");
+
+  const tryFetch = async (headers: Record<string, string>) => {
+    const res = await fetchImpl(url.toString(), { headers });
+    let data: OneMapSearchResult | undefined;
+    try {
+      data = (await res.json()) as OneMapSearchResult;
+    } catch {
+      return { ok: false, status: res.status, detail: "invalid JSON from OneMap" };
+    }
+    if (!res.ok) {
+      const msg =
+        (data as { message?: string })?.message ??
+        `HTTP ${res.status}`;
+      return { ok: false, status: res.status, detail: String(msg) };
+    }
+    return { ok: true, status: res.status, data };
+  };
+
+  const noAuth = await tryFetch({});
+  if (noAuth.ok) return noAuth;
+
+  if (noAuth.status === 401 && token) {
+    return tryFetch(oneMapHeaders(token));
+  }
+
+  return noAuth;
+}
+
+export async function oneMapElasticSearch(
+  searchVal: string,
+  fetchImpl: typeof fetch,
+  token = process.env.ONEMAP_TOKEN?.trim() ?? "",
+): Promise<
+  | { ok: true; place: ResolvedPlace; cacheKey: string }
+  | { ok: false; failure: OneMapSearchFailure }
+> {
+  const cacheKey = normalizePlaceKey(searchVal);
+  const cached = oneMapPlaceCache.get(cacheKey);
+  if (cached) return { ok: true, place: cached, cacheKey };
+
+  const raw = await fetchOneMapSearchRaw(searchVal, token, fetchImpl);
+  if (!raw.ok) {
+    if (raw.status === 401) {
+      return {
+        ok: false,
+        failure: {
+          kind: "unauthorized",
+          detail: token
+            ? "OneMap rejected the configured ONEMAP_TOKEN"
+            : "OneMap search requires ONEMAP_TOKEN (see onemap.gov.sg/apidocs) or use lat,lng or a built-in landmark",
+        },
+      };
+    }
+    return {
+      ok: false,
+      failure: {
+        kind: "unreachable",
+        detail: raw.detail ?? `OneMap HTTP ${raw.status}`,
+      },
+    };
+  }
+
+  const row = raw.data?.results?.[0];
+  const place = row ? placeFromOneMapRow(row, searchVal) : null;
+  if (!place) {
+    return {
+      ok: false,
+      failure: {
+        kind: "no_match",
+        detail: `No OneMap match for "${searchVal}"`,
+      },
+    };
+  }
+
+  oneMapPlaceCache.set(cacheKey, place);
+  return { ok: true, place, cacheKey };
+}
+
+export async function resolveViaOneMap(
+  input: string,
+  fetchImpl: typeof fetch,
+): Promise<
+  | { ok: true; place: ResolvedPlace }
+  | { ok: false; failure: OneMapSearchFailure }
+> {
+  const variants = oneMapSearchVariants(input);
+  let lastFailure: OneMapSearchFailure = {
+    kind: "no_match",
+    detail: `No OneMap match for "${input.trim()}"`,
+  };
+
+  for (const variant of variants) {
+    const hit = await oneMapElasticSearch(variant, fetchImpl);
+    if (hit.ok) return { ok: true, place: hit.place };
+    lastFailure = hit.failure;
+    if (hit.failure.kind === "unreachable" || hit.failure.kind === "unauthorized") {
+      return { ok: false, failure: hit.failure };
+    }
+  }
+
+  return { ok: false, failure: lastFailure };
+}
+
+export function clearOneMapPlaceCache(): void {
+  oneMapPlaceCache.clear();
+}
+
+export function oneMapCacheSizeForTests(): number {
+  return oneMapPlaceCache.size();
 }
 
 export async function reverseGeocodeLabel(
@@ -100,7 +264,7 @@ export async function reverseGeocodeLabel(
 
 /**
  * Resolve a user place string to coordinates and a speakable label.
- * Postal codes use exact `Singapore NNNNNN` for Google when coords are not returned.
+ * Landmarks in data/places.json are checked before OneMap.
  */
 export async function resolvePlaceQuery(
   input: string,
@@ -120,21 +284,17 @@ export async function resolvePlaceQuery(
     };
   }
 
-  const postal = parseSingaporePostalCode(trimmed);
-  if (postal) {
-    const exact = `Singapore ${postal}`;
-    const token = process.env.ONEMAP_TOKEN?.trim() ?? "";
-    const onemap = await oneMapSearch(exact, token, fetchImpl);
-    if (onemap) return { ...onemap, googleAddress: exact };
-    return null;
-  }
-
   const staticHit = resolvePlace(trimmed);
   if (staticHit) return staticHit;
 
-  const token = process.env.ONEMAP_TOKEN?.trim() ?? "";
-  const onemap = await oneMapSearch(trimmed, token, fetchImpl);
-  if (onemap) return onemap;
+  const postal = parseSingaporePostalCode(trimmed);
+  const onemap = await resolveViaOneMap(trimmed, fetchImpl);
+  if (onemap.ok) {
+    if (postal) {
+      return { ...onemap.place, googleAddress: `Singapore ${postal}` };
+    }
+    return onemap.place;
+  }
 
   const key = normalizePlaceKey(trimmed);
   const fuzzy = resolvePlace(key);
@@ -143,11 +303,33 @@ export async function resolvePlaceQuery(
   return null;
 }
 
-/** Spoken when carpark/incidents tools get a postal without ONEMAP_TOKEN coords. */
+export function placeResolutionErrorMessage(
+  input: string,
+  failure?: OneMapSearchFailure,
+): string {
+  const trimmed = input.trim();
+  const postal = parseSingaporePostalCode(trimmed);
+  const shown = postal ? `Singapore ${postal}` : trimmed;
+
+  if (failure?.kind === "unauthorized") {
+    return `${shown}: ${failure.detail}`;
+  }
+  if (failure?.kind === "unreachable") {
+    return `${shown}: OneMap place lookup failed (${failure.detail}). Use lat,lng or a known landmark.`;
+  }
+  if (failure?.kind === "no_match") {
+    return `${shown}: no match in OneMap or the built-in landmark list. Try a 6-digit postal code, lat,lng, or a clearer place name.`;
+  }
+  return `${shown}: unknown place. Use lat,lng, a 6-digit postal code, or a known landmark.`;
+}
+
+/** @deprecated Use placeResolutionErrorMessage after resolveViaOneMap. */
 export function postalNeedsCoordinatesMessage(input: string): string {
-  const postal = parseSingaporePostalCode(input.trim());
-  const shown = postal ? `Singapore ${postal}` : input.trim();
-  return `${shown}: postal lookup for carpark and incidents needs ONEMAP_TOKEN configured, or pass coordinates or a place name. Driving routes still accept postals via Google Routes without extra geocoding APIs.`;
+  return placeResolutionErrorMessage(input, {
+    kind: "unauthorized",
+    detail:
+      "postal and place-name lookup uses OneMap (set ONEMAP_TOKEN if OneMap requires a token) or pass coordinates",
+  });
 }
 
 export function isPostalOnlyPlaceInput(input: string): boolean {
@@ -168,6 +350,21 @@ export function formatCoordLabel(lat: number, lng: number): string {
   return `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
 }
 
+function ensureSingaporeAddress(place: string): string {
+  if (/\bsingapore\b/i.test(place)) return place;
+  return `${place}, Singapore`;
+}
+
+/** Google Routes intermediate address for a resolved via waypoint. */
+export function googleAddressForVia(
+  viaInput: string,
+  resolved: ResolvedPlace,
+): string | undefined {
+  if (resolved.googleAddress) return resolved.googleAddress;
+  if (parseLatLng(viaInput.trim())) return undefined;
+  return ensureSingaporeAddress(resolved.label);
+}
+
 /** Prefer human origin/destination label instead of raw coordinates. */
 export async function humanizeRouteEndpoint(
   raw: string,
@@ -181,4 +378,18 @@ export async function humanizeRouteEndpoint(
   if (resolved && !parseLatLng(resolved.label)) return resolved.label;
   if (firstRoadFromSteps) return firstRoadFromSteps;
   return resolved?.label ?? trimmed;
+}
+
+/** Resolve optional route via waypoint to a Google Routes intermediate. */
+export async function resolveViaWaypoint(
+  via: string,
+  config: AppConfig,
+  fetchImpl: typeof fetch,
+): Promise<
+  | { lat: number; lng: number; label: string; googleAddress?: string }
+  | null
+> {
+  const resolved = await resolvePlaceQuery(via, config, fetchImpl);
+  if (!resolved) return null;
+  return resolved;
 }

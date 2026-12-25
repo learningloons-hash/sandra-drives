@@ -474,7 +474,7 @@ export function syncEventsWithExpresswayLegs(
     if (!join?.expressway) continue;
     const joinEw = join.expressway;
 
-    if (leg.directionKey) {
+    if (leg.directionKey && !join.continuationFrom) {
       join.directionKey = leg.directionKey;
     }
 
@@ -1084,6 +1084,10 @@ function inferDirectionFromMergeViaRampHints(
     if (/\b(?:sle|cte)\b/i.test(tail)) return "towards_sle";
     if (/\becp\b/i.test(tail)) return "towards_changi";
     if (/\bkpe\b/i.test(tail)) return "towards_sle";
+  }
+  if (expresswayCode === "KPE") {
+    if (/\btpe\b/i.test(tail)) return "towards_tpe";
+    if (/\bmce\b|\becp\b/i.test(tail)) return "towards_mce";
   }
   return undefined;
 }
@@ -2238,6 +2242,33 @@ function tryContinuationExitRemap(
     activeDirectionKey,
     rawInstruction,
   );
+
+  if (activeExpressway === "KPE" && exitId === "9C") {
+    const kpeDir =
+      activeDirectionKey === "towards_mce" ? "towards_mce" : "towards_tpe";
+    const hit9 = lookupExitInDirection("KPE", "9C", kpeDir, rawInstruction);
+    if (hit9.matched) {
+      return {
+        exitEw: "KPE",
+        dirForLookup: kpeDir,
+        lookup: hit9,
+        resolvedExitId: "9C",
+      };
+    }
+    if (/\btpe\b/i.test(rawInstruction)) {
+      const tpeDir =
+        /\bchangi\b|\becp\b/i.test(rawInstruction) ? "towards_changi" : "towards_sle";
+      const tpe7 = lookupExitInDirection("TPE", "7A", tpeDir, rawInstruction);
+      if (tpe7.matched) {
+        return {
+          exitEw: "TPE",
+          dirForLookup: tpeDir,
+          lookup: tpe7,
+          resolvedExitId: "7A",
+        };
+      }
+    }
+  }
 
   if (activeExpressway === "CTE") {
     const tpeKayu = tryTpeJalanKayuFromCteInstruction(exitId, rawInstruction);
