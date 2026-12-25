@@ -2377,39 +2377,6 @@ function tryContinuationExitRemap(
   return undefined;
 }
 
-function tryKpe9cTpeInterchangeRemap(
-  activeExpressway: string | undefined,
-  exitId: string,
-  rawInstruction: string,
-): {
-  exitEw: string;
-  dirForLookup: string;
-  lookup: { destinations?: string; matched: boolean };
-  resolvedExitId: string;
-} | undefined {
-  if (activeExpressway !== "KPE" || exitId !== "9C") return undefined;
-  if (
-    !/\btpe\b/i.test(rawInstruction) ||
-    !/\b(?:changi|ecp)\b/i.test(rawInstruction) ||
-    /\b(?:cte|sle)\b/i.test(rawInstruction)
-  ) {
-    return undefined;
-  }
-  const tpe7 = lookupExitInDirection(
-    "TPE",
-    "7A",
-    "towards_changi",
-    rawInstruction,
-  );
-  if (!tpe7.matched) return undefined;
-  return {
-    exitEw: "TPE",
-    dirForLookup: "towards_changi",
-    lookup: tpe7,
-    resolvedExitId: "7A",
-  };
-}
-
 function resolveExitLookup(
   activeExpressway: string | undefined,
   activeDirectionKey: string | undefined,
@@ -2425,20 +2392,6 @@ function resolveExitLookup(
   lookup: { destinations?: string; matched: boolean };
   resolvedExitId: string;
 } {
-  const kpeTpe = tryKpe9cTpeInterchangeRemap(
-    activeExpressway,
-    exitId,
-    rawInstruction,
-  );
-  if (kpeTpe) {
-    return {
-      exitEw: kpeTpe.exitEw,
-      dirForLookup: kpeTpe.dirForLookup,
-      lookup: kpeTpe.lookup,
-      resolvedExitId: kpeTpe.resolvedExitId,
-    };
-  }
-
   const exitEwInitial = activeExpressway ?? detectExpresswayInText(instruction);
   if (!exitEwInitial) {
     return {

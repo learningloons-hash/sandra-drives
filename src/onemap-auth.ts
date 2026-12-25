@@ -26,11 +26,16 @@ async function fetchOneMapTokenFromCredentials(
   password: string,
   fetchImpl: typeof fetch,
 ): Promise<string | undefined> {
-  const res = await fetchImpl(TOKEN_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-  });
+  let res: Response;
+  try {
+    res = await fetchImpl(TOKEN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+  } catch {
+    return undefined;
+  }
   if (!res.ok) return undefined;
   const data = (await res.json()) as {
     access_token?: string;

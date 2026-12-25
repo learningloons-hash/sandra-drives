@@ -10,17 +10,20 @@ function step(instruction: string): RouteLegStep {
 }
 
 describe("KPE TPE interchange exit remapping", () => {
-  it("KPE southbound 9C toward Changi/ECP maps to TPE exit 7A", () => {
+  it("KPE toward TPE leaving at 9C (toward Changi) stays on KPE in speakable text", () => {
     const steps = [
-      step("Merge onto KPE toward ECP / Marina"),
-      step("Take exit 9C toward TPE / ECP / Changi"),
+      step("Merge onto KPE toward TPE"),
+      step("Take exit 9C toward TPE / Changi Airport"),
     ];
     const summary = buildRouteSummaryFromSteps(steps, 12, 8000);
+    expect(summary.speakable).toMatch(/Uses KPE toward TPE/i);
+    expect(summary.speakable).toMatch(/leaving at exit 9C/i);
+    expect(summary.speakable).not.toMatch(/Leaves TPE at exit 7A/i);
+
     const exit = summary.events.find((e) => e.type === "exit_expressway");
-    expect(exit?.expressway).toBe("TPE");
-    expect(exit?.exitId).toBe("7A");
-    expect(exit?.directionKey).toBe("towards_changi");
-    expect(exit?.matchedExitDataset).toBe(true);
+    expect(exit?.expressway).toBe("KPE");
+    expect(exit?.exitId).toBe("9C");
+    expect(exit?.directionKey).toBe("towards_tpe");
   });
 
   it("KPE northbound 9C toward CTE/SLE stays on KPE 9C", () => {
@@ -33,5 +36,20 @@ describe("KPE TPE interchange exit remapping", () => {
     expect(exit?.expressway).toBe("KPE");
     expect(exit?.exitId).toBe("9C");
     expect(exit?.directionKey).toBe("towards_tpe");
+  });
+
+  it("TPE toward Changi leaving at exit 7A is spoken as TPE exit 7A", () => {
+    const steps = [
+      step("Merge onto TPE toward Changi"),
+      step("Take exit 7A toward KPE / Tampines Road"),
+    ];
+    const summary = buildRouteSummaryFromSteps(steps, 12, 8000);
+    expect(summary.speakable).toMatch(/Uses TPE toward Changi/i);
+    expect(summary.speakable).toMatch(/exit 7A/i);
+
+    const exit = summary.events.find((e) => e.type === "exit_expressway");
+    expect(exit?.expressway).toBe("TPE");
+    expect(exit?.exitId).toBe("7A");
+    expect(exit?.directionKey).toBe("towards_changi");
   });
 });

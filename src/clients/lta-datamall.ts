@@ -599,12 +599,13 @@ export function filterRoadWorksAlongRoute(
     return onEw && !geoAvailable;
   });
   const deduped = dedupeRoadWorksByRoadAndDates(matched);
-  return mergeRoadWorksByRoadName(deduped);
+  return deduped;
 }
 
-function mergeRoadWorksByRoadName(deduped: RoadWork[]): RoadWork[] {
+/** Keep only the latest end date per road name (spoken display only). */
+export function mergeRoadWorksByRoadName(works: RoadWork[]): RoadWork[] {
   const byRoad = new Map<string, RoadWork[]>();
-  for (const w of deduped) {
+  for (const w of works) {
     const key = w.RoadName.replace(/\s+/g, " ").trim().toUpperCase();
     const list = byRoad.get(key) ?? [];
     list.push(w);
