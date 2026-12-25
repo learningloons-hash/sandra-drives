@@ -70,11 +70,19 @@ interface GeocodedWaypoint {
 
 type LocationInputKind = "address" | "coordinates";
 
-function toWaypoint(loc: LocationInput) {
-  if ("address" in loc) {
-    return { address: loc.address };
+function toWaypoint(loc: LocationInput, passThrough = false) {
+  const base =
+    "address" in loc
+      ? { address: loc.address }
+      : {
+          location: {
+            latLng: { latitude: loc.lat, longitude: loc.lng },
+          },
+        };
+  if (passThrough) {
+    return { ...base, via: true };
   }
-  return { location: { latLng: { latitude: loc.lat, longitude: loc.lng } } };
+  return base;
 }
 
 function ensureSingaporeAddress(place: string): string {
@@ -82,7 +90,11 @@ function ensureSingaporeAddress(place: string): string {
   return `${place}, Singapore`;
 }
 
-export function normalizeEtaRouteKey(from: string, to: string): string {
+export function normalizeEtaRouteKey(
+  from: string,
+  to: string,
+  via?: string,
+): string {
   const norm = (s: string) => {
     const t = s.trim().toLowerCase();
     const ll = t.match(/^@?(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
@@ -91,7 +103,9 @@ export function normalizeEtaRouteKey(from: string, to: string): string {
     }
     return t.replace(/\s+/g, " ");
   };
-  return `${norm(from)}→${norm(to)}`;
+  const base = `${norm(from)}→${norm(to)}`;
+  if (!via?.trim()) return base;
+  return `${base}|via:${norm(via)}`;
 }
 
 export function clearEtaCache(): void {
@@ -164,11 +178,18 @@ function stepsFromRoute(route: {
   return steps;
 }
 
+export interface RouteWaypointResolved {
+  lat?: number;
+  lng?: number;
+  address?: string;
+}
+
 export async function computeDrivingRoute(
   config: AppConfig,
   from: string,
   to: string,
   fetchImpl: typeof fetch = fetch,
+  options?: { via?: RouteWaypointResolved },
 ): Promise<DrivingRouteResult> {
   if (!config.googleRoutesApiKey) {
     throw new Error("GOOGLE_ROUTES_API_KEY is not set");
@@ -176,22 +197,43 @@ export async function computeDrivingRoute(
 
   const fromTrim = from.trim();
   const toTrim = to.trim();
+  const viaLabel = options?.via
+    ? options.via.address ??
+      (options.via.lat !== undefined && options.via.lng !== undefined
+        ? `${options.via.lat},${options.via.lng}`
+        : undefined)
+    : undefined;
 
-  const cacheKey = normalizeEtaRouteKey(fromTrim, toTrim);
+  const cacheKey = normalizeEtaRouteKey(fromTrim, toTrim, viaLabel);
   const cached = routeCache.get(cacheKey);
   if (cached) return cached;
 
   const fromKind = locationKind(fromTrim);
   const toKind = locationKind(toTrim);
 
-  const body = {
+  const intermediates =
+    options?.via !== undefined
+      ? [
+          toWaypoint(
+            options.via.lat !== undefined && options.via.lng !== undefined
+              ? { lat: options.via.lat, lng: options.via.lng }
+              : { address: options.via.address ?? "" },
+            true,
+          ),
+        ]
+      : undefined;
+
+  const body: Record<string, unknown> = {
     origin: toWaypoint(parseLocation(fromTrim)),
     destination: toWaypoint(parseLocation(toTrim)),
     travelMode: "DRIVE",
     routingPreference: "TRAFFIC_AWARE",
     units: "METRIC",
-    computeAlternativeRoutes: true,
+    computeAlternativeRoutes: !intermediates,
   };
+  if (intermediates?.length) {
+    body.intermediates = intermediates;
+  }
 
   const res = await fetchImpl(
     "https://routes.googleapis.com/directions/v2:computeRoutes",
