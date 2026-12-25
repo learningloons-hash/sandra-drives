@@ -70,11 +70,19 @@ interface GeocodedWaypoint {
 
 type LocationInputKind = "address" | "coordinates";
 
-function toWaypoint(loc: LocationInput) {
-  if ("address" in loc) {
-    return { address: loc.address };
+function toWaypoint(loc: LocationInput, passThrough = false) {
+  const base =
+    "address" in loc
+      ? { address: loc.address }
+      : {
+          location: {
+            latLng: { latitude: loc.lat, longitude: loc.lng },
+          },
+        };
+  if (passThrough) {
+    return { ...base, via: true };
   }
-  return { location: { latLng: { latitude: loc.lat, longitude: loc.lng } } };
+  return base;
 }
 
 function ensureSingaporeAddress(place: string): string {
@@ -210,6 +218,7 @@ export async function computeDrivingRoute(
             options.via.lat !== undefined && options.via.lng !== undefined
               ? { lat: options.via.lat, lng: options.via.lng }
               : { address: options.via.address ?? "" },
+            true,
           ),
         ]
       : undefined;

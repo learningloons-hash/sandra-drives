@@ -31,6 +31,7 @@ import {
   filterRoadWorksAlongRoute,
   formatIncidentForRoute,
   formatRoadWorkForRoute,
+  limitRoadWorksForRouteSpeak,
 } from "./clients/lta-datamall.js";
 import { resolvePlace } from "./places.js";
 import {
@@ -459,14 +460,15 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
             };
           }
 
+          const speakWorks = limitRoadWorksForRouteSpeak(onRouteWorks);
           const parts: string[] = [];
-          if (onRouteIncidents.length === 0 && onRouteWorks.length === 0) {
+          if (onRouteIncidents.length === 0 && speakWorks.length === 0) {
             parts.push(`No LTA incidents or road works matched the route from ${fromT} to ${toT}.`);
           } else {
             for (const inc of onRouteIncidents) {
               parts.push(formatIncidentForRoute(inc));
             }
-            for (const w of onRouteWorks) {
+            for (const w of speakWorks) {
               parts.push(formatRoadWorkForRoute(w));
             }
           }

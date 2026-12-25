@@ -2,6 +2,7 @@ import { BoundedTtlCache } from "./cache.js";
 
 const DEFAULT_WATCH_TTL_SECONDS = 7200;
 const DEFAULT_MAX_WATCHES = 200;
+const MAX_SEEN_IDS_PER_WATCH = 500;
 
 export interface RouteIncidentLine {
   /** Stable id for diffing (incident message or road-work line). */
@@ -25,6 +26,7 @@ export interface RouteIncidentDiffResult {
 
 interface WatchState {
   seenIds: Set<string>;
+  seenIdQueue: string[];
   hasBaseline: boolean;
 }
 
@@ -41,7 +43,6 @@ export function clearRouteIncidentWatches(): void {
   watchStates.clear();
 }
 
-/** Route watch id from endpoints (caller may pass a custom watch key). */
 export function defaultRouteWatchKey(
   from: string,
   to: string,
@@ -53,6 +54,23 @@ export function defaultRouteWatchKey(
   return `route:${norm(from)}→${norm(to)}@${corridorM}m`;
 }
 
+function rememberSeenId(state: WatchState, id: string): void {
+  if (state.seenIds.has(id)) {
+    const idx = state.seenIdQueue.indexOf(id);
+    if (idx >= 0) {
+      state.seenIdQueue.splice(idx, 1);
+      state.seenIdQueue.push(id);
+    }
+    return;
+  }
+  state.seenIds.add(id);
+  state.seenIdQueue.push(id);
+  while (state.seenIdQueue.length > MAX_SEEN_IDS_PER_WATCH) {
+    const drop = state.seenIdQueue.shift();
+    if (drop) state.seenIds.delete(drop);
+  }
+}
+
 export function diffRouteIncidentsForWatch(
   watchKey: string,
   incidents: RouteIncidentLine[],
@@ -62,7 +80,7 @@ export function diffRouteIncidentsForWatch(
   const ttl = options?.ttlSeconds ?? DEFAULT_WATCH_TTL_SECONDS;
   let state = watchStates.get(watchKey);
   if (!state) {
-    state = { seenIds: new Set(), hasBaseline: false };
+    state = { seenIds: new Set(), seenIdQueue: [], hasBaseline: false };
   }
 
   const allLines = [...incidents, ...roadWorks];
@@ -70,7 +88,7 @@ export function diffRouteIncidentsForWatch(
   const totalActive = currentIds.size;
 
   if (!state.hasBaseline) {
-    for (const id of currentIds) state.seenIds.add(id);
+    for (const id of currentIds) rememberSeenId(state, id);
     state.hasBaseline = true;
     watchStates.set(watchKey, state, ttl);
     return {
@@ -93,7 +111,7 @@ export function diffRouteIncidentsForWatch(
     .filter((l) => !state!.seenIds.has(l.id))
     .map((l) => l.text);
 
-  for (const id of currentIds) state.seenIds.add(id);
+  for (const id of currentIds) rememberSeenId(state, id);
 
   watchStates.set(watchKey, state, ttl);
 
@@ -112,4 +130,14 @@ export function diffRouteIncidentsForWatch(
 
 export function watchStoreSizeForTests(): number {
   return watchStates.size();
+}
+
+export function watchSeenIdCountForTests(watchKey: string): number {
+  const state = watchStates.get(watchKey);
+  return state?.seenIds.size ?? 0;
+}
+
+export function touchWatchForTests(watchKey: string): void {
+  const state = watchStates.get(watchKey);
+  if (state) watchStates.set(watchKey, state);
 }

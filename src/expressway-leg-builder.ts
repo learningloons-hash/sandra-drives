@@ -696,6 +696,12 @@ function resolveLegDirection(
   leg: RawLeg,
   steps?: RouteLegStep[],
 ): string | undefined {
+  if (
+    leg.expressway === "SLE" &&
+    leg.priorLegExit?.expressway === "CTE"
+  ) {
+    return "towards_bke";
+  }
   return resolveExpresswayLegDirection({
     expressway: leg.expressway,
     joinInstruction: leg.joinInstruction,

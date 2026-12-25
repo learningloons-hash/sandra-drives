@@ -464,29 +464,32 @@ export function syncEventsWithExpresswayLegs(
 ): void {
   const sorted = [...events].sort((a, b) => a.order - b.order);
   const joins = sorted.filter((e) => e.type === "join_expressway");
-  const joinOccurrence = new Map<string, number>();
 
   for (const leg of legs) {
     if (!leg.expressway) continue;
-    const occ = joinOccurrence.get(leg.expressway) ?? 0;
-    joinOccurrence.set(leg.expressway, occ + 1);
-    const join = joins.filter((j) => j.expressway === leg.expressway)[occ];
+    const join = joins.find((j) => j.order === leg.joinOrder);
     if (!join?.expressway) continue;
-    const joinEw = join.expressway;
 
     if (leg.directionKey && !join.continuationFrom) {
       join.directionKey = leg.directionKey;
     }
 
     const leaveId = parseLeaveExitIdFromLeg(leg.leaveExitId);
-    const legDir = leg.directionKey;
+    let legDir = leg.directionKey;
+    if (join.continuationFrom === "CTE" && leg.expressway === "SLE") {
+      legDir = join.directionKey ?? "towards_bke";
+    }
+    if (leg.expressway === "SLE" && leaveId === "1") {
+      legDir = "towards_bke";
+    }
+
     if (leaveId && legDir) {
       for (const x of sorted) {
         if (x.type !== "exit_expressway" || x.order <= join.order!) continue;
-        if (x.expressway !== joinEw) continue;
+        if (x.expressway !== leg.expressway) continue;
         const norm = (id?: string) => id?.toUpperCase().replace(/\s/g, "");
         if (norm(x.exitId) === norm(leaveId)) {
-          applyDatasetExitLookup(x, joinEw, leaveId, legDir);
+          applyDatasetExitLookup(x, leg.expressway, leaveId, legDir);
           break;
         }
       }
@@ -1106,6 +1109,7 @@ function joinDirectionFromLeg(
   joins: RouteSummaryEvent[],
   legs: ExpresswayLegNextExits[] | undefined,
 ): string | undefined {
+  if (join.continuationFrom && join.directionKey) return join.directionKey;
   if (!legs?.length || !join.expressway) return join.directionKey;
   const occ = joins
     .slice(0, joinIndex)
@@ -2255,19 +2259,6 @@ function tryContinuationExitRemap(
         resolvedExitId: "9C",
       };
     }
-    if (/\btpe\b/i.test(rawInstruction)) {
-      const tpeDir =
-        /\bchangi\b|\becp\b/i.test(rawInstruction) ? "towards_changi" : "towards_sle";
-      const tpe7 = lookupExitInDirection("TPE", "7A", tpeDir, rawInstruction);
-      if (tpe7.matched) {
-        return {
-          exitEw: "TPE",
-          dirForLookup: tpeDir,
-          lookup: tpe7,
-          resolvedExitId: "7A",
-        };
-      }
-    }
   }
 
   if (activeExpressway === "CTE") {
@@ -2386,6 +2377,39 @@ function tryContinuationExitRemap(
   return undefined;
 }
 
+function tryKpe9cTpeInterchangeRemap(
+  activeExpressway: string | undefined,
+  exitId: string,
+  rawInstruction: string,
+): {
+  exitEw: string;
+  dirForLookup: string;
+  lookup: { destinations?: string; matched: boolean };
+  resolvedExitId: string;
+} | undefined {
+  if (activeExpressway !== "KPE" || exitId !== "9C") return undefined;
+  if (
+    !/\btpe\b/i.test(rawInstruction) ||
+    !/\b(?:changi|ecp)\b/i.test(rawInstruction) ||
+    /\b(?:cte|sle)\b/i.test(rawInstruction)
+  ) {
+    return undefined;
+  }
+  const tpe7 = lookupExitInDirection(
+    "TPE",
+    "7A",
+    "towards_changi",
+    rawInstruction,
+  );
+  if (!tpe7.matched) return undefined;
+  return {
+    exitEw: "TPE",
+    dirForLookup: "towards_changi",
+    lookup: tpe7,
+    resolvedExitId: "7A",
+  };
+}
+
 function resolveExitLookup(
   activeExpressway: string | undefined,
   activeDirectionKey: string | undefined,
@@ -2401,6 +2425,20 @@ function resolveExitLookup(
   lookup: { destinations?: string; matched: boolean };
   resolvedExitId: string;
 } {
+  const kpeTpe = tryKpe9cTpeInterchangeRemap(
+    activeExpressway,
+    exitId,
+    rawInstruction,
+  );
+  if (kpeTpe) {
+    return {
+      exitEw: kpeTpe.exitEw,
+      dirForLookup: kpeTpe.dirForLookup,
+      lookup: kpeTpe.lookup,
+      resolvedExitId: kpeTpe.resolvedExitId,
+    };
+  }
+
   const exitEwInitial = activeExpressway ?? detectExpresswayInText(instruction);
   if (!exitEwInitial) {
     return {
@@ -2428,6 +2466,14 @@ function resolveExitLookup(
     rawInstruction,
     motionOnActiveEw,
   );
+
+  if (
+    exitEw === "SLE" &&
+    exitId === "1" &&
+    /\b(?:bke|woodlands)\b/i.test(rawInstruction)
+  ) {
+    dirForLookup = "towards_bke";
+  }
 
   let lookup = lookupExitInDirection(
     exitEw,

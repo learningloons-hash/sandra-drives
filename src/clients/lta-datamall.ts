@@ -599,6 +599,10 @@ export function filterRoadWorksAlongRoute(
     return onEw && !geoAvailable;
   });
   const deduped = dedupeRoadWorksByRoadAndDates(matched);
+  return mergeRoadWorksByRoadName(deduped);
+}
+
+function mergeRoadWorksByRoadName(deduped: RoadWork[]): RoadWork[] {
   const byRoad = new Map<string, RoadWork[]>();
   for (const w of deduped) {
     const key = w.RoadName.replace(/\s+/g, " ").trim().toUpperCase();
@@ -611,7 +615,15 @@ export function filterRoadWorksAlongRoute(
     list.sort((a, b) => b.EndDate.localeCompare(a.EndDate));
     merged.push(list[0]!);
   }
-  return merged.slice(0, ROAD_WORKS_SPEAK_LIMIT);
+  return merged;
+}
+
+/** Cap road works for spoken summaries (route diff uses the uncapped list). */
+export function limitRoadWorksForRouteSpeak(
+  works: RoadWork[],
+  maxResults = ROAD_WORKS_SPEAK_LIMIT,
+): RoadWork[] {
+  return works.slice(0, maxResults);
 }
 
 export function formatIncidentForRoute(inc: TrafficIncident): string {

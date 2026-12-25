@@ -18,13 +18,13 @@ Example combined answer style: *"Exit 5 in 1.3 km, 14 min to Indoor Stadium, Sta
 | `incidents_near` | Accidents, road blocks and road works near an area, expressway, coordinates, or along a route. With `route_from` + `route_to`, optional `route_diff` + `route_watch_key` return **only new** route-matched items since the last check (baseline = 0 new). | LTA DataMall `TrafficIncidents` + `RoadWorks` (cached) |
 | `carpark_availability` | Nearest carparks and available lot counts | LTA DataMall `CarParkAvailabilityv2` (cached) |
 
-Place names and **6-digit postal codes** for `carpark_availability` and `incidents_near` are resolved from the built-in landmark list in `data/places.json` first, then [OneMap](https://www.onemap.gov.sg/apidocs/search/) elastic search (in-memory TTL cache; no Google geocoding). Coordinates (`lat,lng`) always work. OneMap may require an API token (`ONEMAP_TOKEN`); without it, lookup fails cleanly when OneMap returns 401.
+Place names and **6-digit postal codes** for `carpark_availability` and `incidents_near` use the built-in landmark list (`data/places.json`) first, then [OneMap](https://www.onemap.gov.sg/apidocs/search/) elastic search when configured, else **free OpenStreetMap Nominatim** (Singapore-only, cached; no Google geocoding). Coordinates (`lat,lng`) always work. MRT/LRT queries prefer railway station results (e.g. `Buangkok MRT` → the station, not a nearby shop).
 
 ## Data sources and accounts you need
 
 - **LTA DataMall**: free account key from <https://datamall.lta.gov.sg/>. Used for incidents, road works and carpark availability.
 - **Google Routes API**: a Google Cloud API key with the **Routes API** enabled. Used for `eta` and `route_summary`. Only `computeRoutes` is called (not Route Matrix). Google bills Routes usage under its own pricing, so set a quota or budget alert in Google Cloud.
-- **OneMap** (optional): token for postal-code search and reverse geocoding.
+- **OneMap** (optional): `ONEMAP_EMAIL` + `ONEMAP_PASSWORD` auto-refresh a token every ~3 days, or set `ONEMAP_TOKEN` alone. If OneMap is unavailable, Nominatim provides zero-config fallback.
 - Results are cached in memory for short periods (see the `CACHE_TTL_*` variables) to limit upstream calls.
 
 ## Configuration
@@ -36,7 +36,8 @@ Copy `.env.example` to `.env` (never commit `.env`). The server reads environmen
 | `MCP_AUTH_TOKEN` | **Required** unless `HOST` is `127.0.0.1` / `localhost` | Bearer token clients must send to `/mcp`. The server **refuses to start** on `0.0.0.0` without it. Generate one with `openssl rand -hex 32`. |
 | `LTA_DATAMALL_ACCOUNT_KEY` | For live LTA tools | From LTA DataMall |
 | `GOOGLE_ROUTES_API_KEY` | For `eta` and `route_summary` | Google Cloud key with Routes API enabled |
-| `ONEMAP_TOKEN` | Optional | Postal search / reverse geocode labels |
+| `ONEMAP_TOKEN` | Optional | Static OneMap API token for search/revgeocode |
+| `ONEMAP_EMAIL` / `ONEMAP_PASSWORD` | Optional | Auto-refresh OneMap token (~3-day expiry) |
 | `HOST` / `PORT` | Optional | Default `0.0.0.0:8787`. Railway sets `PORT` automatically. |
 | `CACHE_TTL_INCIDENTS`, `CACHE_TTL_ROADWORKS`, `CACHE_TTL_CARPARKS`, `CACHE_TTL_ETA` | Optional | Cache lifetimes in seconds (defaults 90, 300, 60, 180) |
 | `LTA_DATAMALL_BASE_URL` | Optional | Override the LTA endpoint (mainly for testing) |

@@ -30,7 +30,7 @@ export class TtlCache<T> {
   }
 }
 
-/** TTL cache that evicts expired entries and caps total size (oldest first). */
+/** TTL cache with LRU eviction (Map insertion order; touch on get/set). */
 export class BoundedTtlCache<T> {
   private store = new Map<string, CacheEntry<T>>();
 
@@ -46,14 +46,18 @@ export class BoundedTtlCache<T> {
       this.store.delete(key);
       return undefined;
     }
+    this.store.delete(key);
+    this.store.set(key, entry);
     return entry.value;
   }
 
   set(key: string, value: T, ttlSeconds = this.defaultTtlSeconds): void {
     this.purgeExpired();
-    if (!this.store.has(key) && this.store.size >= this.maxEntries) {
-      const oldest = this.store.keys().next().value;
-      if (oldest) this.store.delete(oldest);
+    if (this.store.has(key)) {
+      this.store.delete(key);
+    } else if (this.store.size >= this.maxEntries) {
+      const lruKey = this.store.keys().next().value;
+      if (lruKey !== undefined) this.store.delete(lruKey);
     }
     this.store.set(key, {
       value,
