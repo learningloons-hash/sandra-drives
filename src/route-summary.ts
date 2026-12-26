@@ -464,29 +464,44 @@ export function syncEventsWithExpresswayLegs(
 ): void {
   const sorted = [...events].sort((a, b) => a.order - b.order);
   const joins = sorted.filter((e) => e.type === "join_expressway");
-  const joinOccurrence = new Map<string, number>();
 
-  for (const leg of legs) {
+  for (let li = 0; li < legs.length; li++) {
+    const leg = legs[li]!;
     if (!leg.expressway) continue;
-    const occ = joinOccurrence.get(leg.expressway) ?? 0;
-    joinOccurrence.set(leg.expressway, occ + 1);
-    const join = joins.filter((j) => j.expressway === leg.expressway)[occ];
-    if (!join?.expressway) continue;
-    const joinEw = join.expressway;
+    const legOcc = legs
+      .slice(0, li)
+      .filter((l) => l.expressway === leg.expressway).length;
+    const joinsForEw = joins.filter((j) => j.expressway === leg.expressway);
+    const join = joinsForEw[legOcc];
+    if (!join?.expressway || join.expressway !== leg.expressway) continue;
 
     if (leg.directionKey) {
-      join.directionKey = leg.directionKey;
+      if (join.continuationFrom) {
+        if (join.expressway === leg.expressway) {
+          join.directionKey = leg.directionKey;
+        }
+      } else {
+        join.directionKey = leg.directionKey;
+      }
     }
 
     const leaveId = parseLeaveExitIdFromLeg(leg.leaveExitId);
-    const legDir = leg.directionKey;
+    let legDir = leg.directionKey ?? join.directionKey;
+    if (
+      leg.expressway === "SLE" &&
+      leaveId === "1" &&
+      legDir !== "towards_cte"
+    ) {
+      legDir = "towards_bke";
+    }
+
     if (leaveId && legDir) {
       for (const x of sorted) {
         if (x.type !== "exit_expressway" || x.order <= join.order!) continue;
-        if (x.expressway !== joinEw) continue;
+        if (x.expressway !== leg.expressway) continue;
         const norm = (id?: string) => id?.toUpperCase().replace(/\s/g, "");
         if (norm(x.exitId) === norm(leaveId)) {
-          applyDatasetExitLookup(x, joinEw, leaveId, legDir);
+          applyDatasetExitLookup(x, leg.expressway, leaveId, legDir);
           break;
         }
       }
@@ -1046,6 +1061,31 @@ function formatDirectionLabel(directionKey: string | undefined): string {
     .join(" ");
 }
 
+function formatJoinDirectionPart(
+  join: RouteSummaryEvent,
+  legDir: string | undefined,
+): string {
+  if (join.continuationFrom && join.expressway === "SLE") {
+    const hint = extractTowardHint(join.googleInstruction);
+    if (hint) {
+      if (/\btpe\b/i.test(hint) && legDir === "towards_cte") {
+        return " toward TPE";
+      }
+      if (
+        /\bbke\b|\bwoodlands\b/i.test(hint) &&
+        legDir === "towards_bke"
+      ) {
+        return " toward BKE";
+      }
+      if (/\byio\s+chu\s+kang\b/i.test(hint) && legDir === "towards_bke") {
+        return " toward Yio Chu Kang";
+      }
+    }
+  }
+  const dir = formatDirectionLabel(legDir);
+  return dir ? ` toward ${dir}` : "";
+}
+
 function titleCaseToken(word: string): string {
   if (word.length <= 4 && word === word.toLowerCase()) {
     return word.toUpperCase();
@@ -1085,6 +1125,10 @@ function inferDirectionFromMergeViaRampHints(
     if (/\becp\b/i.test(tail)) return "towards_changi";
     if (/\bkpe\b/i.test(tail)) return "towards_sle";
   }
+  if (expresswayCode === "KPE") {
+    if (/\btpe\b/i.test(tail)) return "towards_tpe";
+    if (/\bmce\b|\becp\b/i.test(tail)) return "towards_mce";
+  }
   return undefined;
 }
 
@@ -1102,6 +1146,7 @@ function joinDirectionFromLeg(
   joins: RouteSummaryEvent[],
   legs: ExpresswayLegNextExits[] | undefined,
 ): string | undefined {
+  if (join.continuationFrom && join.directionKey) return join.directionKey;
   if (!legs?.length || !join.expressway) return join.directionKey;
   const occ = joins
     .slice(0, joinIndex)
@@ -1164,8 +1209,7 @@ function buildSpeakableOverview(
       if (deferredCteForSleExit.has(e.order)) continue;
       const joinIdx = joins.indexOf(e);
       const legDir = joinDirectionFromLeg(e, joinIdx, joins, expresswayLegs);
-      const dir = formatDirectionLabel(legDir);
-      const dirPart = dir ? ` toward ${dir}` : "";
+      const dirPart = formatJoinDirectionPart(e, legDir);
       const pairedExit = sorted.find(
         (x) =>
           x.type === "exit_expressway" &&
@@ -1192,9 +1236,10 @@ function buildSpeakableOverview(
           `Uses ${e.expressway}${dirPart}, leaving at ${spokenExitClause(pairedExit)}.`,
         );
       } else {
+        const soloDir = formatDirectionLabel(legDir);
         body.push(
-          dir
-            ? `Uses ${e.expressway} toward ${dir}.`
+          soloDir
+            ? `Uses ${e.expressway} toward ${soloDir}.`
             : `Uses ${e.expressway}.`,
         );
       }
@@ -2239,6 +2284,20 @@ function tryContinuationExitRemap(
     rawInstruction,
   );
 
+  if (activeExpressway === "KPE" && exitId === "9C") {
+    const kpeDir =
+      activeDirectionKey === "towards_mce" ? "towards_mce" : "towards_tpe";
+    const hit9 = lookupExitInDirection("KPE", "9C", kpeDir, rawInstruction);
+    if (hit9.matched) {
+      return {
+        exitEw: "KPE",
+        dirForLookup: kpeDir,
+        lookup: hit9,
+        resolvedExitId: "9C",
+      };
+    }
+  }
+
   if (activeExpressway === "CTE") {
     const tpeKayu = tryTpeJalanKayuFromCteInstruction(exitId, rawInstruction);
     if (tpeKayu) return tpeKayu;
@@ -2397,6 +2456,14 @@ function resolveExitLookup(
     rawInstruction,
     motionOnActiveEw,
   );
+
+  if (
+    exitEw === "SLE" &&
+    exitId === "1" &&
+    /\b(?:bke|woodlands)\b/i.test(rawInstruction)
+  ) {
+    dirForLookup = "towards_bke";
+  }
 
   let lookup = lookupExitInDirection(
     exitEw,

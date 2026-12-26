@@ -19,7 +19,16 @@ import {
   getRoadWorks,
   getTrafficIncidents,
   nearestCarparks,
+  type IncidentNearMatch,
 } from "./clients/lta-datamall.js";
+import {
+  dedupeIncidentsByMessage,
+  incidentMatchesPlaceOnRoad,
+  isExpresswayCode,
+  normalizeIncidentDedupeKey,
+  roadWorkDedupeKey,
+} from "./lta-text-match.js";
+import type { RoadWork } from "./clients/lta-datamall.js";
 import { parseLatLng, formatDistance, collapseWhitespace } from "./geo.js";
 import { buildIncidentsOnRoute } from "./route-incidents.js";
 import {
@@ -31,18 +40,110 @@ import {
   filterRoadWorksAlongRoute,
   formatIncidentForRoute,
   formatRoadWorkForRoute,
+  limitRoadWorksForRouteSpeak,
+  mergeRoadWorksByRoadName,
 } from "./clients/lta-datamall.js";
 import { resolvePlace } from "./places.js";
 import {
+  googleAddressForVia,
   humanizeRouteEndpoint,
-  isPostalOnlyPlaceInput,
-  postalNeedsCoordinatesMessage,
+  parseSingaporePostalCode,
+  placeResolutionErrorMessage,
   resolvePlaceQuery,
+  resolveViaOneMap,
+  resolveViaWaypoint,
 } from "./geocode.js";
+import {
+  defaultRouteWatchKey,
+  diffRouteIncidentsForWatch,
+  incidentLineId,
+} from "./route-incident-watch.js";
 import { SERVICE_NAME } from "./service-name.js";
 import { speakableToolError, toSpeakableToolError } from "./tool-errors.js";
-import { isExpresswayCode } from "./lta-text-match.js";
 import type { IncidentSearchKind } from "./clients/lta-datamall.js";
+import type { RouteWaypointResolved } from "./clients/google-routes.js";
+
+const INCIDENTS_NEAR_SPEAK_CAP = 8;
+
+function incidentNearKey(inc: IncidentNearMatch): string {
+  return `${inc.Type}|${normalizeIncidentDedupeKey(inc.Message)}`;
+}
+
+/** Keep far road-name text hits when a full 2 km radius bubble would crowd them out. */
+function capIncidentsPreservingFarRoadText(
+  byRadius: IncidentNearMatch[],
+  byText: IncidentNearMatch[],
+  roadQuery: string,
+  radiusM: number,
+  cap = INCIDENTS_NEAR_SPEAK_CAP,
+): IncidentNearMatch[] {
+  const dedupedRadius = dedupeIncidentsByMessage(byRadius).sort(
+    (a, b) =>
+      (a.distanceM ?? Number.POSITIVE_INFINITY) -
+      (b.distanceM ?? Number.POSITIVE_INFINITY),
+  );
+  const dedupedText = dedupeIncidentsByMessage(byText);
+  const radiusKeys = new Set(dedupedRadius.map(incidentNearKey));
+
+  const farRoadText = dedupedText.filter((inc) => {
+    if (!incidentMatchesPlaceOnRoad(inc.Message, roadQuery)) return false;
+    if (radiusKeys.has(incidentNearKey(inc))) return false;
+    const d = inc.distanceM;
+    return d === undefined || d > radiusM;
+  });
+
+  return dedupeIncidentsByMessage([...farRoadText, ...dedupedRadius]).slice(
+    0,
+    cap,
+  );
+}
+
+function unionRoadWorks(...groups: RoadWork[][]): RoadWork[] {
+  const seen = new Set<string>();
+  const out: RoadWork[] = [];
+  for (const group of groups) {
+    for (const w of group) {
+      const key = roadWorkDedupeKey(w);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(w);
+    }
+  }
+  return out;
+}
+
+async function buildViaRouteOptions(
+  via: string | undefined,
+  config: AppConfig,
+  fetchImpl: typeof fetch,
+): Promise<{
+  options?: { via?: RouteWaypointResolved };
+  viaLabel?: string;
+  error?: string;
+}> {
+  if (!via?.trim()) return {};
+  const viaT = via.trim();
+  const viaResolved = await resolveViaWaypoint(viaT, config, fetchImpl);
+  if (!viaResolved) {
+    const fail = await resolveViaOneMap(viaT, fetchImpl);
+    return {
+      error: placeResolutionErrorMessage(
+        viaT,
+        fail.ok ? undefined : fail.failure,
+      ),
+    };
+  }
+  return {
+    viaLabel: viaResolved.label,
+    options: {
+      via: {
+        lat: viaResolved.lat,
+        lng: viaResolved.lng,
+        address: googleAddressForVia(viaT, viaResolved),
+      },
+    },
+  };
+}
 
 export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fetch): McpServer {
   const server = new McpServer({
@@ -163,13 +264,27 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
       inputSchema: {
         from: z.string().describe("Origin place name or lat,lng"),
         to: z.string().describe("Destination place name or lat,lng"),
+        via: z
+          .string()
+          .optional()
+          .describe(
+            "Optional waypoint (place name or lat,lng), e.g. Lornie, to route through that road.",
+          ),
       },
     },
-    async ({ from, to }) => {
+    async ({ from, to, via }) => {
       try {
         const fromT = collapseWhitespace(from);
         const toT = collapseWhitespace(to);
-        const route = await computeDrivingRoute(config, fromT, toT, fetchImpl);
+        const viaBuilt = await buildViaRouteOptions(via, config, fetchImpl);
+        if (viaBuilt.error) return speakableToolError(viaBuilt.error);
+        const route = await computeDrivingRoute(
+          config,
+          fromT,
+          toT,
+          fetchImpl,
+          viaBuilt.options,
+        );
         const firstRoad = route.steps
           .map((s) => extractPlaceName(s.navigationInstruction?.instructions ?? ""))
           .find(Boolean);
@@ -180,6 +295,8 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
           firstRoad,
         );
         const toLabel = await humanizeRouteEndpoint(toT, config, fetchImpl);
+        const viaNote =
+          via?.trim() && viaBuilt.viaLabel ? ` Via ${viaBuilt.viaLabel}.` : "";
         const summaries = dedupeRouteSummaries(
           route.alternatives.map((alt) =>
             buildRouteSummaryFromSteps(
@@ -199,6 +316,13 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
           ),
         ];
         const routeEwDirections = (() => {
+          const fromLegs = (summary.detail.expresswayLegs ?? [])
+            .filter((leg) => leg.directionKey)
+            .map((leg) => ({
+              code: leg.expressway,
+              directionKey: leg.directionKey!,
+            }));
+          if (fromLegs.length > 0) return fromLegs;
           const byEw = new Map<string, string>();
           for (const e of summary.events) {
             if (e.expressway && e.directionKey) {
@@ -224,9 +348,14 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
         );
         const head =
           parseLatLng(fromT) || parseLatLng(toT)
-            ? `From ${fromLabel} to ${toLabel}. `
-            : "";
-        const detailJson = JSON.stringify(summary.detail);
+            ? `From ${fromLabel} to ${toLabel}.${viaNote} `
+            : viaNote
+              ? `${viaNote.trim()} `
+              : "";
+        const detailJson = JSON.stringify({
+          ...summary.detail,
+          via: viaBuilt.viaLabel ?? undefined,
+        });
         return {
           content: [
             {
@@ -275,9 +404,29 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
           .max(3000)
           .optional()
           .describe("Max distance from route polyline (default 800 m)."),
+        route_diff: z
+          .boolean()
+          .optional()
+          .describe(
+            "With route_from and route_to: return only new incidents/road works since the last check for route_watch_key (baseline records current items with 0 new).",
+          ),
+        route_watch_key: z
+          .string()
+          .optional()
+          .describe(
+            "Stable id for route_diff state (default derived from route endpoints and corridor).",
+          ),
       },
     },
-    async ({ area_or_route, radius_km, route_from, route_to, route_corridor_m }) => {
+    async ({
+      area_or_route,
+      radius_km,
+      route_from,
+      route_to,
+      route_corridor_m,
+      route_diff,
+      route_watch_key,
+    }) => {
       try {
         const area = area_or_route?.trim() ?? "";
         const corridorM = route_corridor_m ?? 800;
@@ -305,6 +454,13 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
             ),
           ];
           const routeEwDirections = (() => {
+            const fromLegs = (routeSummary.detail.expresswayLegs ?? [])
+              .filter((leg) => leg.directionKey)
+              .map((leg) => ({
+                code: leg.expressway,
+                directionKey: leg.directionKey!,
+              }));
+            if (fromLegs.length > 0) return fromLegs;
             const byEw = new Map<string, string>();
             for (const e of routeSummary.events) {
               if (e.expressway && e.directionKey) {
@@ -329,14 +485,65 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
             corridorM,
             ewCodes,
           );
+          const incidentLines = onRouteIncidents.map((inc) => ({
+            id: incidentLineId(formatIncidentForRoute(inc)),
+            text: formatIncidentForRoute(inc),
+          }));
+          const workLines = onRouteWorks.map((w) => ({
+            id: incidentLineId(formatRoadWorkForRoute(w)),
+            text: formatRoadWorkForRoute(w),
+          }));
+
+          if (route_diff) {
+            const watchKey = defaultRouteWatchKey(
+              fromT,
+              toT,
+              corridorM,
+              route_watch_key,
+            );
+            const diff = diffRouteIncidentsForWatch(
+              watchKey,
+              incidentLines,
+              workLines,
+            );
+            const meta = diff.meta;
+            const prefix = `Route watch (${meta.mode}): ${meta.newIncidentCount + meta.newRoadWorkCount} new (${meta.totalActive} active on route).`;
+            const parts: string[] = [prefix];
+            for (const t of diff.newIncidents) parts.push(t);
+            for (const t of diff.newRoadWorks) parts.push(t);
+            if (
+              meta.mode === "diff" &&
+              diff.newIncidents.length === 0 &&
+              diff.newRoadWorks.length === 0
+            ) {
+              parts.push("No new incidents or road works since last check.");
+            }
+            if (routePoints.length === 0) {
+              parts.push(
+                "Route step map pins unavailable; used expressway text matching only.",
+              );
+            }
+            return {
+              content: [
+                {
+                  type: "text" as const,
+                  text: `${parts.join(" ")}\n\n${JSON.stringify({ routeWatch: meta })}`,
+                },
+              ],
+            };
+          }
+
+          const speakWorks = limitRoadWorksForRouteSpeak(
+            mergeRoadWorksByRoadName(onRouteWorks),
+          );
           const parts: string[] = [];
-          if (onRouteIncidents.length === 0 && onRouteWorks.length === 0) {
+          if (onRouteIncidents.length === 0 && speakWorks.length === 0) {
             parts.push(`No LTA incidents or road works matched the route from ${fromT} to ${toT}.`);
           } else {
             for (const inc of onRouteIncidents) {
               parts.push(formatIncidentForRoute(inc));
             }
-            for (const w of onRouteWorks) {
+            for (const w of speakWorks) {
               parts.push(formatRoadWorkForRoute(w));
             }
           }
@@ -361,6 +568,46 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
           getRoadWorks(config, fetchImpl),
         ]);
 
+        const radiusM = (radius_km ?? 2) * 1000;
+
+        if (isExpresswayCode(area)) {
+          const textForSearch = area.toUpperCase();
+          const nearIncidents = filterIncidentsNear(
+            incidents,
+            textForSearch,
+            undefined,
+            radiusM,
+            "expressway",
+          ).slice(0, 8);
+          const roadWorksResult = filterRoadWorksNear(
+            roadworks,
+            textForSearch,
+            undefined,
+            radiusM,
+            undefined,
+            "expressway",
+          );
+          const nearWorks = roadWorksResult.matches;
+          const parts: string[] = [];
+          if (nearIncidents.length === 0 && nearWorks.length === 0) {
+            parts.push(`No LTA incidents or road works matched ${textForSearch}.`);
+          } else {
+            for (const inc of nearIncidents) {
+              const short = inc.Message.replace(
+                /^\(\d+\/\d+\)\d{1,2}:\d{2}\s*/,
+                "",
+              );
+              parts.push(`${inc.Type}: ${short}`);
+            }
+            for (const w of nearWorks) {
+              parts.push(`Road works on ${w.RoadName} until ${w.EndDate}.`);
+            }
+          }
+          return {
+            content: [{ type: "text" as const, text: parts.join(" ") }],
+          };
+        }
+
         const coords = parseLatLng(area);
         const resolved =
           coords === null
@@ -374,19 +621,17 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
             ? { lat: place.lat, lng: place.lng }
             : undefined);
 
-        if (coords === null && isPostalOnlyPlaceInput(area) && !anchor) {
-          return speakableToolError(postalNeedsCoordinatesMessage(area));
+        if (coords === null && !anchor && parseSingaporePostalCode(area)) {
+          const fail = await resolveViaOneMap(area, fetchImpl);
+          return speakableToolError(
+            placeResolutionErrorMessage(area, fail.ok ? undefined : fail.failure),
+          );
         }
-
-        const radiusM = (radius_km ?? 2) * 1000;
 
         let searchKind: IncidentSearchKind;
         let textForSearch: string;
 
-        if (isExpresswayCode(area)) {
-          searchKind = "expressway";
-          textForSearch = area.toUpperCase();
-        } else if (anchor && place) {
+        if (anchor && place) {
           searchKind = "place_with_anchor";
           textForSearch = place.label;
         } else if (coords) {
@@ -404,22 +649,77 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
             ? await humanizeRouteEndpoint(area, config, fetchImpl)
             : place?.label ?? area;
 
-        const nearIncidents = filterIncidentsNear(
-          incidents,
-          textForSearch,
-          anchor ?? undefined,
-          radiusM,
-          searchKind,
-        ).slice(0, 8);
+        let nearIncidents: IncidentNearMatch[];
+        let roadWorksResult: ReturnType<typeof filterRoadWorksNear>;
 
-        const roadWorksResult = filterRoadWorksNear(
-          roadworks,
-          textForSearch,
-          anchor ?? undefined,
-          radiusM,
-          undefined,
-          searchKind,
-        );
+        if (searchKind === "place_with_anchor" && anchor) {
+          const roadQuery = area;
+          const byRadiusIncidents = filterIncidentsNear(
+            incidents,
+            textForSearch,
+            anchor,
+            radiusM,
+            "place_with_anchor",
+          );
+          const byTextIncidents = filterIncidentsNear(
+            incidents,
+            roadQuery,
+            anchor,
+            radiusM,
+            "free_text",
+          );
+          nearIncidents = capIncidentsPreservingFarRoadText(
+            byRadiusIncidents,
+            byTextIncidents,
+            roadQuery,
+            radiusM,
+          );
+
+          const byRadiusWorks = filterRoadWorksNear(
+            roadworks,
+            textForSearch,
+            anchor,
+            radiusM,
+            undefined,
+            "place_with_anchor",
+          );
+          const byTextWorks = filterRoadWorksNear(
+            roadworks,
+            roadQuery,
+            anchor,
+            radiusM,
+            undefined,
+            "free_text",
+          );
+          const mergedWorks = unionRoadWorks(
+            byRadiusWorks.matches,
+            byTextWorks.matches,
+          );
+          roadWorksResult = {
+            matches: mergedWorks,
+            geoAvailableInFeed:
+              byRadiusWorks.geoAvailableInFeed ||
+              byTextWorks.geoAvailableInFeed,
+            usedGeoFilter: byRadiusWorks.usedGeoFilter,
+          };
+        } else {
+          nearIncidents = filterIncidentsNear(
+            incidents,
+            textForSearch,
+            anchor ?? undefined,
+            radiusM,
+            searchKind,
+          ).slice(0, 8);
+
+          roadWorksResult = filterRoadWorksNear(
+            roadworks,
+            textForSearch,
+            anchor ?? undefined,
+            radiusM,
+            undefined,
+            searchKind,
+          );
+        }
         const nearWorks = roadWorksResult.matches;
 
         const parts: string[] = [];
@@ -505,11 +805,12 @@ export function createMcpServer(config: AppConfig, fetchImpl: typeof fetch = fet
             !Number.isFinite(place.lat) ||
             !Number.isFinite(place.lng))
         ) {
-          if (isPostalOnlyPlaceInput(placeInput)) {
-            return speakableToolError(postalNeedsCoordinatesMessage(placeInput));
-          }
+          const fail = await resolveViaOneMap(placeInput, fetchImpl);
           return speakableToolError(
-            `Unknown place "${placeInput}". Use lat,lng or a known landmark.`,
+            placeResolutionErrorMessage(
+              placeInput,
+              fail.ok ? undefined : fail.failure,
+            ),
           );
         }
         const { lat, lng } = coords ?? place!;

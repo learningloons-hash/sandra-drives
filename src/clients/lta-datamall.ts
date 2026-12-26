@@ -449,7 +449,13 @@ export function filterRoadWorksNear(
         (a, b) =>
           (a.distanceM ?? 0) - (b.distanceM ?? 0) || b.score - a.score,
       );
-      const deduped = dedupeRoadWorksByRoadAndDates(scored.map((s) => s.work));
+      let deduped = dedupeRoadWorksByRoadAndDates(scored.map((s) => s.work));
+      if (q && kind !== "geo_only" && kind !== "expressway") {
+        const textOnly = active.filter((w) =>
+          roadWorkMatchesQuery(w, q, "free_text"),
+        );
+        deduped = dedupeRoadWorksByRoadAndDates([...deduped, ...textOnly]);
+      }
       return {
         matches: deduped.slice(0, maxResults),
         geoAvailableInFeed: true,
@@ -599,8 +605,13 @@ export function filterRoadWorksAlongRoute(
     return onEw && !geoAvailable;
   });
   const deduped = dedupeRoadWorksByRoadAndDates(matched);
+  return deduped;
+}
+
+/** Keep only the latest end date per road name (spoken display only). */
+export function mergeRoadWorksByRoadName(works: RoadWork[]): RoadWork[] {
   const byRoad = new Map<string, RoadWork[]>();
-  for (const w of deduped) {
+  for (const w of works) {
     const key = w.RoadName.replace(/\s+/g, " ").trim().toUpperCase();
     const list = byRoad.get(key) ?? [];
     list.push(w);
@@ -611,7 +622,15 @@ export function filterRoadWorksAlongRoute(
     list.sort((a, b) => b.EndDate.localeCompare(a.EndDate));
     merged.push(list[0]!);
   }
-  return merged.slice(0, ROAD_WORKS_SPEAK_LIMIT);
+  return merged;
+}
+
+/** Cap road works for spoken summaries (route diff uses the uncapped list). */
+export function limitRoadWorksForRouteSpeak(
+  works: RoadWork[],
+  maxResults = ROAD_WORKS_SPEAK_LIMIT,
+): RoadWork[] {
+  return works.slice(0, maxResults);
 }
 
 export function formatIncidentForRoute(inc: TrafficIncident): string {

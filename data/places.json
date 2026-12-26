@@ -21,5 +21,10 @@
   "tuas": { "lat": 1.3162, "lng": 103.6481, "label": "Tuas" },
   "sentosa": { "lat": 1.2494, "lng": 103.8303, "label": "Sentosa" },
   "kembangan mrt": { "lat": 1.32111, "lng": 103.91333, "label": "Kembangan MRT Station" },
-  "kembangan mrt station": { "lat": 1.32111, "lng": 103.91333, "label": "Kembangan MRT Station" }
+  "kembangan mrt station": { "lat": 1.32111, "lng": 103.91333, "label": "Kembangan MRT Station" },
+  "buangkok mrt": { "lat": 1.3829, "lng": 103.8931, "label": "Buangkok MRT Station" },
+  "buangkok mrt station": { "lat": 1.3829, "lng": 103.8931, "label": "Buangkok MRT Station" },
+  "lornie": { "lat": 1.3418, "lng": 103.8215, "label": "Lornie Highway" },
+  "lornie highway": { "lat": 1.3418, "lng": 103.8215, "label": "Lornie Highway" },
+  "lornie road": { "lat": 1.3442, "lng": 103.8251, "label": "Lornie Road" }
 }

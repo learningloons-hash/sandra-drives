@@ -4,6 +4,8 @@ import {
   filterRoadWorksAlongRoute,
   formatIncidentForRoute,
   formatRoadWorkForRoute,
+  limitRoadWorksForRouteSpeak,
+  mergeRoadWorksByRoadName,
   getRoadWorks,
   getTrafficIncidents,
   type RouteEwDirection,
@@ -37,11 +39,15 @@ export async function buildIncidentsOnRoute(
     expresswayCodes,
     routeEwDirections,
   ).map(formatIncidentForRoute);
-  const alongWorks = filterRoadWorksAlongRoute(
-    works,
-    routePoints,
-    corridorM,
-    expresswayCodes,
+  const alongWorks = limitRoadWorksForRouteSpeak(
+    mergeRoadWorksByRoadName(
+      filterRoadWorksAlongRoute(
+        works,
+        routePoints,
+        corridorM,
+        expresswayCodes,
+      ),
+    ),
   ).map(formatRoadWorkForRoute);
 
   return {

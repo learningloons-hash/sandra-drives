@@ -692,10 +692,26 @@ function terminalExitId(
   return increasing ? order.at(-1) : order[order.length - 1];
 }
 
+function sleDirectionAfterCteHandover(leg: RawLeg): string | undefined {
+  if (leg.expressway !== "SLE") return undefined;
+  const fromCte =
+    leg.priorLegExit?.expressway === "CTE" ||
+    leg.cteSleHandover ||
+    /\bcte\b/i.test(leg.joinContextText ?? "");
+  if (!fromCte) return undefined;
+  const text = `${leg.joinInstruction} ${leg.joinContextText ?? ""}`;
+  if (/\bbke\b|\bwoodlands\b|\byio\s+chu\s+kang\b/i.test(text)) {
+    return "towards_bke";
+  }
+  return undefined;
+}
+
 function resolveLegDirection(
   leg: RawLeg,
   steps?: RouteLegStep[],
 ): string | undefined {
+  const sleFromCte = sleDirectionAfterCteHandover(leg);
+  if (sleFromCte) return sleFromCte;
   return resolveExpresswayLegDirection({
     expressway: leg.expressway,
     joinInstruction: leg.joinInstruction,
