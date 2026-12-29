@@ -85,7 +85,7 @@ The container handles `SIGTERM` for graceful shutdown.
    - `MCP_AUTH_TOKEN` = a long random secret (**required**; the container binds `0.0.0.0` and will not start without it)
    - `LTA_DATAMALL_ACCOUNT_KEY` = your LTA DataMall key
    - `GOOGLE_ROUTES_API_KEY` = your Google Routes key
-   - `ONEMAP_TOKEN` = optional
+   - **`ONEMAP_EMAIL` + `ONEMAP_PASSWORD`** (auto-refresh token) or **`ONEMAP_TOKEN`** — strongly recommended for reliable place and 6-digit postcode lookup; without OneMap the server falls back to OpenStreetMap Nominatim, which is **best-effort only** and often throttles cloud/datacenter IPs
    Do **not** set `PORT`; Railway provides it.
 4. Under **Settings → Networking**, generate a public domain.
 5. Check `https://<your-domain>/health`, then connect a client to `https://<your-domain>/mcp`.
@@ -100,7 +100,7 @@ Any other container host (Fly.io, Render, a VPS) works the same way: build the D
    - **Header**: `Authorization: Bearer <your MCP_AUTH_TOKEN>`
 3. Once connected, the five tools above appear for your bots. Ask in plain language, for example "How long to Changi Airport?" or "Any accidents on the KPE?", and the bot calls the tools.
 
-Keep the token private: anyone with the URL and token can use your LTA and Google quotas.
+See [Security](#security) before sharing the connector URL.
 
 ### Other MCP clients (for example Cursor)
 
@@ -116,6 +116,16 @@ Keep the token private: anyone with the URL and token can use your LTA and Googl
   }
 }
 ```
+
+## Security
+
+- **Keep `MCP_AUTH_TOKEN` private.** Anyone with your MCP URL and token can call your server and spend your **Google Routes**, **LTA DataMall**, and **OneMap** quotas on your keys.
+- Store secrets only in environment variables (or your host’s secret store). Do not commit them to git or paste them into client configs that others can read.
+- Early development commits on a since-deleted branch once included example postal codes in tests; those values have been removed from the tree. Purging that history from GitHub has been requested.
+
+## Supply chain
+
+Direct dependencies are pinned to exact versions (`save-exact=true` in `.npmrc`). After `npm install` at the current tree, `npm audit` reports **1 low-severity** advisory in the transitive **`hono`** dependency (AWS Lambda adapter path-confusion; [GHSA-fchq-xxfc-3c5m](https://github.com/advisories/GHSA-fchq-xxfc-3c5m)); fixing it requires a dependency bump outside this documentation pass.
 
 ## Tests
 
