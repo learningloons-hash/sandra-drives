@@ -121,7 +121,7 @@ See [Security](#security) before sharing the connector URL.
 
 - **Keep `MCP_AUTH_TOKEN` private.** Anyone with your MCP URL and token can call your server and spend your **Google Routes**, **LTA DataMall**, and **OneMap** quotas on your keys.
 - Store secrets only in environment variables (or your host’s secret store). Do not commit them to git or paste them into client configs that others can read.
-- Early development commits on a since-deleted branch once included example postal codes in tests; those values have been removed from the tree. Purging that history from GitHub has been requested.
+- An early closed pull request contained non-public test location data; it has since been removed from all branches, and all tests now use public landmark postcodes only.
 
 ## Supply chain
 
